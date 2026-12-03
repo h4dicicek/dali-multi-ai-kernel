@@ -1,70 +1,69 @@
-# 01 — Gereksinim Analizi (Requirements Specification)
+# 01 — Requirements Specification
 
-> **Durum:** Taslak v0.1 (Faz 1)  
-> **Vizyon:** İlk etapta sınırlı kullanıcı grubuna açılacak, orta-uzun vadede **SaaS** ürününe dönüşecek akıllı çoklu yapay zeka orkestrasyon platformu.
-
----
-
-## 1. Problem Tanımı
-
-Kullanıcılar ve geliştiriciler farklı yapay zeka sağlayıcıları (OpenAI, Anthropic, Google Gemini, DeepSeek, yerel modeller vb.) arasında hangi görevin hangi modelde daha iyi, hızlı veya ekonomik çalışacağını bilmek zorunda kalıyor. Ayrıca karmaşık görevlerde tek bir modelin yanıtı yetersiz veya yanlı olabiliyor; bir sağlayıcı kesintiye uğradığında ise tüm servis duruyor.
-
-**Çözüm:** Kullanıcının isteğini analiz edip en uygun model(ler)i otomatik seçen, gerektiğinde birden fazla modeli paralel çalıştırıp yanıtlarını sentezleyen ve kesinti anında yedek modele geçen **çekirdek (kernel) tabanlı** bir orkestrasyon motoru ve bunu sunan tekil API.
+> **Status:** Draft v0.1 (Phase 1)  
+> **Vision:** An intelligent multi-AI orchestration platform launching initially for a small group of early users and evolving into a production **SaaS** product.
 
 ---
 
-## 2. Fonksiyonel Gereksinimler (MVP — Sürüm 1.0)
+## 1. Problem Statement
 
-### FR-1: Akıllı Model Seçimi (Smart Routing)
-- Sistem, gelen isteğin türünü (kodlama, muhakeme, analiz, yaratıcı metin, genel soru vb.) ve karmaşıklığını analiz edebilmelidir.
-- Kayıtlı modellerin yetenek, hız ve maliyet profillerine göre en uygun aday model(ler)i puanlayıp seçebilmelidir.
-- Kullanıcı strateji belirtebilmelidir (`auto`, `quality`, `fast`, `economy`, `synthesize`).
-- Karar mekanizması şeffaf olmalıdır: hangi modelin **neden** seçildiği metadata olarak dönebilmelidir.
+Users and developers working across multiple AI providers (OpenAI, Anthropic, Google Gemini, DeepSeek, local models, etc.) have to guess which model is best, fastest, or most cost-effective for a given task. For complex tasks, relying on a single model can produce incomplete or biased answers, and a single provider outage brings down the entire application.
 
-### FR-2: Çoklu Model Sentezi (Multi-Model Synthesis)
-- Karmaşık veya özellikle sentez istenen görevlerde birden fazla farklı sağlayıcıdaki model **paralel** olarak çalıştırılabilmelidir.
-- Elde edilen yanıtlar bir **Sentezleyici (Synthesizer)** katmanından geçirilerek çelişkiler ayıklanmalı, en güçlü kısımlar tek bir rafine cevapta birleştirilmelidir.
-- Sentez sürecinde hangi modellerin katkı sağladığı takip edilebilmelidir.
-
-### FR-3: Hata Toleransı ve Otomatik Yedekleme (Fallback & Resilience)
-- Bir sağlayıcı zaman aşımı (timeout), hız sınırı (429) veya sunucu hatası (5xx) verdiğinde sistem, kullanıcıya hata döndürmeden sıradaki en uygun alternatif sağlayıcıya geçebilmelidir.
-- Art arda hata veren sağlayıcılar **Circuit Breaker** ile geçici olarak devre dışı bırakılmalı, belirli bir süre sonra tekrar sağlık kontrolüne alınmalıdır.
-
-### FR-4: Çoklu Sağlayıcı Soyutlaması
-- OpenAI, Anthropic, Google Gemini ve OpenAI-uyumlu servisler (Groq, DeepSeek, Ollama vb.) tek bir ortak arayüz (`BaseProvider`) üzerinden çalışmalıdır.
-- Geliştirme ve test süreçleri için gerçek API anahtarı gerektirmeyen bir `MockProvider` bulunmalıdır.
-
-### FR-5: Birleşik API Katmanı (Faz 5)
-- Çekirdek tamamlandıktan sonra FastAPI üzerinden:
-  - Özel orkestrasyon endpoint'i (`POST /v1/orchestrate`)
-  - OpenAI uyumlu endpoint (`POST /v1/chat/completions`)
-  - Model ve sağlık durum endpoint'leri (`GET /v1/models`, `GET /health`)
-  sunulacaktır.
+**Solution:** A **kernel-first** orchestration engine exposed through a single API that automatically classifies tasks, routes to the best model(s), synthesizes responses from multiple providers when beneficial, and transparently falls back on errors.
 
 ---
 
-## 3. Fonksiyonel Olmayan Gereksinimler (SaaS Hazırlığı)
+## 2. Functional Requirements (MVP — v1.0)
 
-### NFR-1: Çekirdek Bağımsızlığı (Kernel-First)
-- İş mantığı (yönlendirme, sentez, fallback) HTTP/API katmanından tamamen bağımsız olmalıdır. Çekirdek tek başına Python kütüphanesi veya CLI olarak test edilebilmelidir.
+### FR-1: Smart Model Routing
+- The system must analyze the incoming request's task category (coding, reasoning, analysis, creative writing, fast QA, math, general) and complexity.
+- It must score and select candidate model(s) based on capability profiles, latency class, and cost.
+- Users must be able to specify a routing strategy (`auto`, `quality`, `fast`, `economy`, `synthesize`).
+- Routing decisions must be transparent: metadata must explain **which** model(s) were selected and **why**.
 
-### NFR-2: SaaS'a Hazır Veri Modeli (Multi-Tenancy & Metering Hazırlığı)
-- İlk sürümde tam faturalandırma/auth yapılmasa bile, her istekte `request_id`, opsiyonel `tenant_id` / `user_id` taşınabilmeli; her çağrı (sentez alt çağrıları dahil) **token kullanımı, tahmini maliyet ve gecikme (latency)** metriklerini hesaplamalıdır.
+### FR-2: Multi-Model Synthesis
+- For complex tasks or explicit synthesis requests, the kernel must execute multiple models from different providers **in parallel**.
+- A **Synthesizer** layer must reconcile contradictions and merge the strongest elements of each response into a single refined answer.
+- The response must track which models contributed to the final output.
 
-### NFR-3: Güvenilirlik ve Test Edilebilirlik
-- Çekirdek modülleri yüksek birim test kapsamına sahip olmalıdır (`pytest`).
-- Kod kalitesi linter/formatter (`ruff`) ve tip kontrolü (type hints) ile korunmalıdır.
+### FR-3: Fault Tolerance & Automatic Fallback
+- When a provider fails due to timeout, rate limiting (HTTP 429), or server errors (HTTP 5xx), the system must seamlessly fall back to the next best alternative provider without failing the user request.
+- Repeatedly failing providers must be temporarily isolated via a **Circuit Breaker** and automatically re-evaluated after a cooldown period.
 
-### NFR-4: Genişletilebilirlik
-- Yeni bir yapay zeka sağlayıcısı veya yeni bir sentez stratejisi eklemek, mevcut çekirdek kodunu bozmadan yalnızca yeni bir sınıf/kayıt eklenerek yapılabilmelidir.
+### FR-4: Multi-Provider Abstraction
+- OpenAI, Anthropic, Google Gemini, and OpenAI-compatible services (Groq, DeepSeek, Ollama, vLLM, etc.) must implement a single async interface (`BaseProvider`).
+- A built-in `MockProvider` must enable full end-to-end development and testing without requiring external API keys.
+
+### FR-5: Unified API Layer (Phase 5)
+- Once the kernel is solid and verified, FastAPI will expose:
+  - Custom orchestration endpoint (`POST /v1/orchestrate`)
+  - OpenAI-compatible endpoint (`POST /v1/chat/completions`)
+  - Model catalog and health endpoints (`GET /v1/models`, `GET /health`)
 
 ---
 
-## 4. Kapsam Dışı (MVP Sonrası — Faz 2+ / SaaS Genişlemesi)
+## 3. Non-Functional Requirements (SaaS Readiness)
 
-Aşağıdaki özellikler **bilinçli olarak** ilk çekirdek sürümünün dışında bırakılmıştır, ancak mimari bunlara kapıyı açık tutacaktır:
-- Kullanıcı kayıt/giriş (Auth), API anahtarı üretimi ve yönetimi
-- Veritabanı entegrasyonu (PostgreSQL) ve kullanım geçmişi saklama
-- Kota, hız sınırlama (Rate Limiting) ve ödeme/faturalandırma (Stripe vb.)
-- Web arayüzü / Yönetim paneli (Dashboard)
-- Akıllı önbellekleme (Semantic Caching — Redis)
+### NFR-1: Kernel Independence (Kernel-First)
+- Core business logic (routing, synthesis, fallback) must have zero dependency on HTTP or FastAPI. The kernel must be usable and testable standalone as a Python package.
+
+### NFR-2: SaaS-Ready Data Model (Multi-Tenancy & Metering)
+- Even before auth and billing are implemented, every request must support `request_id` and optional `tenant_id` / `user_id`, and every execution (including synthesis sub-calls) must report **token usage, estimated USD cost, and latency**.
+
+### NFR-3: Reliability & Code Quality
+- Core kernel modules must have strong unit test coverage (`pytest`).
+- Code quality must be enforced with linting/formatting (`ruff`) and strict type annotations.
+
+### NFR-4: Extensibility
+- Adding a new AI provider or orchestration strategy must not require modifying existing kernel routing or synthesis logic.
+
+---
+
+## 4. Out of Scope for MVP (Post-MVP / SaaS Expansion)
+
+Intentionally deferred to later phases while keeping the architecture ready for them:
+- User authentication, API key issuance, and management
+- Persistent database storage (PostgreSQL) and request history
+- Quotas, rate limiting, and billing/subscriptions (e.g., Stripe)
+- Web UI / Admin Dashboard
+- Semantic response caching (Redis)
