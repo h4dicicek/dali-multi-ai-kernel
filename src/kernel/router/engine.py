@@ -1,0 +1,89 @@
+"""Multi-criteria model scoring and routing engine."""
+
+from __future__ import annotations
+
+from kernel.registry import CircuitBreaker, ModelProfile, ModelRegistry
+from kernel.router.analyzer import TaskAnalyzer
+from kernel.types import KernelRequest, RoutingDecision, RoutingStrategy, TaskCategory
+
+# Strategy weights: (capability_weight, speed_weight, cost_efficiency_weight)
+STRATEGY_WEIGHTS: dict[RoutingStrategy, tuple[float, float, float]] = {
+    RoutingStrategy.AUTO: (0.55, 0.20, 0.25),
+    RoutingStrategy.QUALITY: (0.85, 0.05, 0.10),
+    RoutingStrategy.FAST: (0.25, 0.65, 0.10),
+    RoutingStrategy.ECONOMY: (0.30, 0.15, 0.55),
+    RoutingStrategy.SYNTHESIZE: (0.80, 0.10, 0.10),
+}
+
+
+class SmartRouter:
+    """Scores registered models and picks the optimal model(s) for each request."""
+
+    def __init__(
+        self,
+        registry: ModelRegistry,
+        circuit_breaker: CircuitBreaker | None = None,
+        analyzer: TaskAnalyzer | None = None,
+    ) -> None:
+        self.registry = registry
+        self.circuit_breaker = circuit_breaker
+        self.analyzer = analyzer or TaskAnalyzer()
+
+    def score_model(
+        self, profile: ModelProfile, category: TaskCategory, strategy: RoutingStrategy
+    ) -> float:
+        w_cap, w_speed, w_cost = STRATEGY_WEIGHTS[strategy]
+        score = (
+            (profile.capability_for(category) * w_cap)
+            + (profile.speed_score * w_speed)
+            + (profile.cost_efficiency * w_cost)
+        )
+        return round(score, 4)
+
+    def route(
+        self,
+        request: KernelRequest,
+        *,
+        available_providers: set[str] | None = None,
+        synthesis_count: int = 2,
+    ) -> RoutingDecision:
+        analysis = self.analyzer.analyze(request)
+        candidates = self.registry.list_models()
+
+        if available_providers is not None:
+            candidates = [m for m in candidates if m.provider in available_providers]
+        if self.circuit_breaker is not None:
+            candidates = [m for m in candidates if self.circuit_breaker.is_available(m.provider)]
+        if not candidates:
+            raise RuntimeError("No available models to route request.")
+
+        scored_pairs = [
+            (m, self.score_model(m, analysis.category, request.strategy)) for m in candidates
+        ]
+        ranked = sorted(scored_pairs, key=lambda item: item[1], reverse=True)
+        scores = {profile.model_id: score for profile, score in ranked}
+
+        if request.strategy == RoutingStrategy.SYNTHESIZE:
+            selected_models: list[str] = []
+            seen_providers: set[str] = set()
+            for profile, _ in ranked:
+                if profile.provider not in seen_providers:
+                    selected_models.append(profile.model_id)
+                    seen_providers.add(profile.provider)
+                    if len(selected_models) >= synthesis_count:
+                        break
+        else:
+            selected_models = [ranked[0][0].model_id]
+
+        reason = (
+            f"Task classified as '{analysis.category.value}' "
+            f"(complexity={analysis.complexity}); selected {', '.join(selected_models)} "
+            f"via '{request.strategy.value}' strategy."
+        )
+        return RoutingDecision(
+            task_category=analysis.category,
+            strategy=request.strategy,
+            selected_models=selected_models,
+            reason=reason,
+            scores=scores,
+        )
