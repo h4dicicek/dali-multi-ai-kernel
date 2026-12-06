@@ -12,12 +12,6 @@ from kernel.providers.base import (
 )
 from kernel.types import KernelRequest, UsageMetrics
 
-# =============================================================================
-# YOUR TURN (Pair Programming — Phase 3.1)
-# Implement `MockProvider` by inheriting from `BaseProvider`.
-# When done, run `pytest` and `ruff check .` to verify!
-# =============================================================================
-
 
 class MockProvider(BaseProvider):
     def __init__(

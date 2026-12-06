@@ -1,0 +1,34 @@
+"""Application configuration loaded from environment variables and .env files."""
+
+from __future__ import annotations
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings for providers, timeouts, and kernel defaults."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Provider API keys (leave empty to skip that provider)
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    gemini_api_key: str = ""
+    deepseek_api_key: str = ""
+
+    # Base URLs
+    openai_base_url: str = "https://api.openai.com/v1"
+    deepseek_base_url: str = "https://api.deepseek.com/v1"
+    anthropic_base_url: str = "https://api.anthropic.com"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    ollama_base_url: str = ""
+
+    # Operational settings
+    request_timeout_seconds: float = 30.0
+    use_mock_when_unconfigured: bool = True
+    app_env: str = "development"
+    log_level: str = "INFO"
