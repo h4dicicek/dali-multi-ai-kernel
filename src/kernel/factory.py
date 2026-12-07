@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from config import Settings
 from kernel.orchestrator import AIKernel
 from kernel.providers import (
@@ -11,6 +13,7 @@ from kernel.providers import (
     MockProvider,
     OpenAICompatibleProvider,
 )
+from kernel.registry import create_default_registry
 
 
 def build_providers_from_settings(settings: Settings) -> dict[str, BaseProvider]:
@@ -59,4 +62,6 @@ def build_kernel_from_settings(settings: Settings | None = None) -> AIKernel:
     """Create a ready-to-use AIKernel wired with configured (or mock) providers."""
     resolved = settings or Settings()
     providers = build_providers_from_settings(resolved)
-    return AIKernel(providers=providers)
+    catalog_path = Path(resolved.models_catalog_path)
+    registry = create_default_registry(catalog_path if catalog_path.is_file() else None)
+    return AIKernel(providers=providers, registry=registry)

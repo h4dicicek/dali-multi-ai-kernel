@@ -1,6 +1,8 @@
 """Unit tests for ModelRegistry and CircuitBreaker."""
 
+import json
 import time
+from pathlib import Path
 
 from kernel.registry import (
     CircuitBreaker,
@@ -20,9 +22,39 @@ def test_default_registry_contains_multi_provider_models() -> None:
     providers = {m.provider for m in models}
     assert {"openai", "anthropic", "gemini", "deepseek"}.issubset(providers)
 
-    claude = registry.get("anthropic/claude-3.5-sonnet")
+    claude = registry.get("anthropic/claude-opus-5-5")
     assert claude is not None
     assert claude.capability_for(TaskCategory.CODING) > 0.9
+
+
+def test_registry_loads_from_custom_json_file(tmp_path: Path) -> None:
+    custom_catalog = tmp_path / "custom_models.json"
+    custom_catalog.write_text(
+        json.dumps(
+            {
+                "version": "test",
+                "models": [
+                    {
+                        "model_id": "custom/my-model-v1",
+                        "provider": "custom",
+                        "model_name": "my-model-v1",
+                        "capabilities": {"coding": 0.99, "general": 0.9},
+                        "cost_per_1k_input": 0.001,
+                        "cost_per_1k_output": 0.002,
+                        "speed_score": 0.9,
+                        "context_window": 256000,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    registry = ModelRegistry.from_json(custom_catalog)
+    model = registry.get("custom/my-model-v1")
+    assert model is not None
+    assert model.capability_for(TaskCategory.CODING) == 0.99
+    assert model.context_window == 256000
 
 
 def test_registry_register_and_filter_by_provider() -> None:

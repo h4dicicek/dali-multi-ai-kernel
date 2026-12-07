@@ -34,18 +34,23 @@ def test_smart_router_picks_top_coding_model_in_quality_mode() -> None:
     )
 
     assert decision.task_category == TaskCategory.CODING
-    assert decision.selected_models == ["anthropic/claude-3.5-sonnet"]
-    assert "anthropic/claude-3.5-sonnet" in decision.scores
+    assert decision.selected_models[0].startswith("anthropic/")
+    assert decision.selected_models[0] in decision.scores
 
 
 def test_smart_router_picks_fast_and_economy_models() -> None:
-    router = SmartRouter(registry=create_default_registry())
+    registry = create_default_registry()
+    router = SmartRouter(registry=registry)
 
     fast_decision = router.route(_req("What is DNS?", RoutingStrategy.FAST))
-    assert fast_decision.selected_models == ["gemini/gemini-2.5-flash"]
+    fast_profile = registry.get(fast_decision.selected_models[0])
+    assert fast_profile is not None
+    assert fast_profile.speed_score >= 0.9
 
     econ_decision = router.route(_req("What is DNS?", RoutingStrategy.ECONOMY))
-    assert econ_decision.selected_models == ["gemini/gemini-2.5-flash"]
+    econ_profile = registry.get(econ_decision.selected_models[0])
+    assert econ_profile is not None
+    assert econ_profile.cost_efficiency >= 0.9
 
 
 def test_smart_router_synthesize_picks_distinct_providers() -> None:
@@ -72,8 +77,8 @@ def test_smart_router_skips_provider_with_open_circuit_breaker() -> None:
         _req("Refactor this Python function and fix the bug", RoutingStrategy.QUALITY)
     )
 
-    assert "anthropic/claude-3.5-sonnet" not in decision.selected_models
-    assert "anthropic/claude-3.5-sonnet" not in decision.scores
+    assert not any(m.startswith("anthropic/") for m in decision.selected_models)
+    assert not any(m.startswith("anthropic/") for m in decision.scores)
     assert len(decision.selected_models) == 1
 
 

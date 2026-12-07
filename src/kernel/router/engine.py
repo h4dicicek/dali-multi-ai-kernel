@@ -9,10 +9,10 @@ from kernel.types import KernelRequest, RoutingDecision, RoutingStrategy, TaskCa
 # Strategy weights: (capability_weight, speed_weight, cost_efficiency_weight)
 STRATEGY_WEIGHTS: dict[RoutingStrategy, tuple[float, float, float]] = {
     RoutingStrategy.AUTO: (0.55, 0.20, 0.25),
-    RoutingStrategy.QUALITY: (0.85, 0.05, 0.10),
+    RoutingStrategy.QUALITY: (0.92, 0.04, 0.04),
     RoutingStrategy.FAST: (0.25, 0.65, 0.10),
     RoutingStrategy.ECONOMY: (0.30, 0.15, 0.55),
-    RoutingStrategy.SYNTHESIZE: (0.80, 0.10, 0.10),
+    RoutingStrategy.SYNTHESIZE: (0.85, 0.08, 0.07),
 }
 
 

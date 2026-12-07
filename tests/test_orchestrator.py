@@ -34,7 +34,7 @@ async def test_kernel_single_smart_routing() -> None:
 
     assert resp.decision.task_category == TaskCategory.CODING
     assert resp.decision.fallback_used is False
-    assert resp.contributing_models == ["anthropic/claude-3-5-sonnet-latest"]
+    assert resp.contributing_models[0].startswith("anthropic/")
     assert "anthropic" in resp.content
     assert resp.usage.total_tokens > 0
 
@@ -74,7 +74,12 @@ async def test_kernel_parallel_multi_model_synthesis() -> None:
 
 
 async def test_kernel_synthesis_survives_partial_provider_failure() -> None:
-    providers = _mock_providers(anthropic_error=ProviderTimeoutError("anthropic", "timeout"))
+    providers = _mock_providers()
+    providers["deepseek"] = MockProvider(
+        name="deepseek",
+        latency_ms=1.0,
+        fail_with=ProviderTimeoutError("deepseek", "timeout"),
+    )
     kernel = AIKernel(providers=providers)
 
     resp = await kernel.execute(

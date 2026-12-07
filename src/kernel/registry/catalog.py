@@ -2,21 +2,28 @@
 
 Stores capability scores, latency class, context limits, and pricing metadata
 for each registered model so the router can make data-driven decisions.
+Models can be loaded from an external JSON file (e.g. `models.json`) without
+modifying Python code.
 """
 
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 from pydantic import BaseModel, Field
 
 from kernel.types import TaskCategory
 
+_DEFAULT_CATALOG_PATH = Path(__file__).resolve().parents[3] / "models.json"
+
 
 class ModelProfile(BaseModel):
     """Capability and operational profile of a single AI model."""
 
-    model_id: str  # Unique ID, e.g. "openai/gpt-4o"
+    model_id: str  # Unique ID, e.g. "openai/gpt-6.2-sol"
     provider: str  # Provider name, e.g. "openai"
-    model_name: str  # Raw model name sent to the provider, e.g. "gpt-4o"
+    model_name: str  # Raw model name sent to the provider, e.g. "gpt-6.2-sol"
     capabilities: dict[TaskCategory, float] = Field(default_factory=dict)
     cost_per_1k_input: float = Field(default=0.001, ge=0.0)
     cost_per_1k_output: float = Field(default=0.002, ge=0.0)
@@ -60,82 +67,64 @@ class ModelRegistry:
             return [m for m in models if m.provider == provider]
         return models
 
+    @classmethod
+    def from_json(cls, path: str | Path) -> ModelRegistry:
+        """Load and validate model profiles from a JSON catalog file."""
+        catalog_path = Path(path)
+        raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+        entries = raw["models"] if isinstance(raw, dict) else raw
+        profiles = [ModelProfile.model_validate(item) for item in entries]
+        return cls(models=profiles)
 
-def create_default_registry() -> ModelRegistry:
-    """Create a starter registry with balanced multi-provider model profiles."""
+
+def create_default_registry(catalog_path: str | Path | None = None) -> ModelRegistry:
+    """Load the model registry from `models.json` (or a custom path if provided)."""
+    target = Path(catalog_path) if catalog_path is not None else _DEFAULT_CATALOG_PATH
+    if target.is_file():
+        return ModelRegistry.from_json(target)
+
+    # Minimal fallback if models.json is not present in the current runtime environment
     return ModelRegistry(
         models=[
             ModelProfile(
-                model_id="openai/gpt-4o",
+                model_id="openai/gpt-6.2-sol",
                 provider="openai",
-                model_name="gpt-4o",
-                capabilities={
-                    TaskCategory.CODING: 0.92,
-                    TaskCategory.REASONING: 0.90,
-                    TaskCategory.ANALYSIS: 0.91,
-                    TaskCategory.CREATIVE: 0.88,
-                    TaskCategory.FAST_QA: 0.82,
-                    TaskCategory.MATH: 0.89,
-                    TaskCategory.GENERAL: 0.90,
-                },
+                model_name="gpt-6.2-sol",
+                capabilities={TaskCategory.GENERAL: 0.93, TaskCategory.CODING: 0.94},
                 cost_per_1k_input=0.0025,
-                cost_per_1k_output=0.0100,
-                speed_score=0.75,
-                context_window=128_000,
+                cost_per_1k_output=0.01,
+                speed_score=0.78,
+                context_window=1_050_000,
             ),
             ModelProfile(
-                model_id="anthropic/claude-3.5-sonnet",
+                model_id="anthropic/claude-opus-5-5",
                 provider="anthropic",
-                model_name="claude-3-5-sonnet-latest",
-                capabilities={
-                    TaskCategory.CODING: 0.96,
-                    TaskCategory.REASONING: 0.93,
-                    TaskCategory.ANALYSIS: 0.94,
-                    TaskCategory.CREATIVE: 0.92,
-                    TaskCategory.FAST_QA: 0.78,
-                    TaskCategory.MATH: 0.88,
-                    TaskCategory.GENERAL: 0.92,
-                },
-                cost_per_1k_input=0.0030,
-                cost_per_1k_output=0.0150,
-                speed_score=0.70,
-                context_window=200_000,
-            ),
-            ModelProfile(
-                model_id="gemini/gemini-2.5-flash",
-                provider="gemini",
-                model_name="gemini-2.5-flash",
-                capabilities={
-                    TaskCategory.CODING: 0.84,
-                    TaskCategory.REASONING: 0.83,
-                    TaskCategory.ANALYSIS: 0.85,
-                    TaskCategory.CREATIVE: 0.82,
-                    TaskCategory.FAST_QA: 0.95,
-                    TaskCategory.MATH: 0.84,
-                    TaskCategory.GENERAL: 0.85,
-                },
-                cost_per_1k_input=0.00015,
-                cost_per_1k_output=0.00060,
-                speed_score=0.96,
+                model_name="claude-opus-5-5",
+                capabilities={TaskCategory.GENERAL: 0.95, TaskCategory.CODING: 0.97},
+                cost_per_1k_input=0.005,
+                cost_per_1k_output=0.025,
+                speed_score=0.68,
                 context_window=1_000_000,
             ),
             ModelProfile(
-                model_id="deepseek/deepseek-reasoner",
+                model_id="gemini/gemini-4-hydrogen",
+                provider="gemini",
+                model_name="gemini-4-hydrogen",
+                capabilities={TaskCategory.GENERAL: 0.87, TaskCategory.FAST_QA: 0.96},
+                cost_per_1k_input=0.00015,
+                cost_per_1k_output=0.0006,
+                speed_score=0.97,
+                context_window=1_000_000,
+            ),
+            ModelProfile(
+                model_id="deepseek/deepseek-v4-pro",
                 provider="deepseek",
-                model_name="deepseek-reasoner",
-                capabilities={
-                    TaskCategory.CODING: 0.90,
-                    TaskCategory.REASONING: 0.95,
-                    TaskCategory.ANALYSIS: 0.89,
-                    TaskCategory.CREATIVE: 0.76,
-                    TaskCategory.FAST_QA: 0.70,
-                    TaskCategory.MATH: 0.96,
-                    TaskCategory.GENERAL: 0.84,
-                },
+                model_name="deepseek-v4-pro",
+                capabilities={TaskCategory.GENERAL: 0.88, TaskCategory.MATH: 0.97},
                 cost_per_1k_input=0.00055,
-                cost_per_1k_output=0.00219,
-                speed_score=0.65,
-                context_window=64_000,
+                cost_per_1k_output=0.0022,
+                speed_score=0.70,
+                context_window=1_000_000,
             ),
         ]
     )

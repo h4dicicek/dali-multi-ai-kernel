@@ -9,7 +9,7 @@ WORKDIR /app
 # Create a non-root user for production security
 RUN adduser --disabled-password --gecos "" appuser
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md models.json ./
 COPY src ./src
 
 RUN pip install --upgrade pip && pip install .
