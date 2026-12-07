@@ -76,11 +76,6 @@ class RoutingDecision(BaseModel):
     fallback_used: bool = False
 
 
-# =============================================================================
-# YOUR TURN (Pair Programming)
-# Complete KernelRequest and KernelResponse below following the TODO notes.
-# When done, run `pytest` and `ruff check .` to verify your implementation!
-# =============================================================================
 
 
 class KernelRequest(BaseModel):

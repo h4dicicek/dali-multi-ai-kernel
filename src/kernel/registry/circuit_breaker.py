@@ -14,8 +14,6 @@ class CircuitState(StrEnum):
     HALF_OPEN = "half_open"  # Cooldown expired: allow a probe request to test recovery
 
 
-
-
 class CircuitBreaker:
     def __init__(self, failure_threshold: int = 3, recovery_timeout_seconds: float = 30.0) -> None:
         self.failure_threshold = failure_threshold
