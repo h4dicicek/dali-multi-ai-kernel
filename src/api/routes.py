@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from api.dependencies import TenantContext, require_admin, require_tenant
 from api.schemas import (
@@ -20,6 +21,7 @@ from api.schemas import (
     OrchestrateResponse,
     RevokeAPIKeyResponse,
 )
+from api.streaming import stream_kernel_response
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
 from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
@@ -124,12 +126,16 @@ async def orchestrate(
     )
 
 
-@router.post("/v1/chat/completions", response_model=OpenAIChatResponse, tags=["openai-compatible"])
+@router.post(
+    "/v1/chat/completions",
+    response_model=OpenAIChatResponse,
+    tags=["openai-compatible"],
+)
 async def chat_completions(
     payload: OpenAIChatRequest,
     request: Request,
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
-) -> OpenAIChatResponse:
+) -> OpenAIChatResponse | StreamingResponse:
     kernel = _get_kernel(request)
     strategy = _VIRTUAL_MODEL_TO_STRATEGY.get(payload.model.lower(), RoutingStrategy.AUTO)
     messages = [Message(role=Role(m.role), content=m.content) for m in payload.messages]
@@ -147,6 +153,13 @@ async def chat_completions(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     _log_usage(_get_store(request), tenant.tenant_id, result)
+
+    if payload.stream:
+        return StreamingResponse(
+            stream_kernel_response(result),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     return OpenAIChatResponse(
         id=f"chatcmpl-{result.request_id}",
