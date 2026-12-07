@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from kernel.orchestrator import AIKernel
 from kernel.providers import MockProvider
+from saas import SaaSStore
 
 
 def _make_client() -> TestClient:
@@ -14,7 +15,11 @@ def _make_client() -> TestClient:
         "gemini": MockProvider(name="gemini", latency_ms=1.0),
         "deepseek": MockProvider(name="deepseek", latency_ms=1.0),
     }
-    app = create_app(kernel=AIKernel(providers=providers))
+    app = create_app(
+        kernel=AIKernel(providers=providers),
+        store=SaaSStore(db_path=":memory:"),
+        auth_enabled=False,
+    )
     return TestClient(app)
 
 

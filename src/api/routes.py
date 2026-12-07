@@ -1,10 +1,13 @@
-"""FastAPI route definitions wrapping AIKernel."""
+"""FastAPI route definitions wrapping AIKernel and SaaS metering/auth."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
+from api.dependencies import TenantContext, require_admin, require_tenant
 from api.schemas import (
+    CreateAPIKeyRequest,
+    CreateAPIKeyResponse,
     HealthResponse,
     ModelInfo,
     ModelsListResponse,
@@ -15,10 +18,12 @@ from api.schemas import (
     OpenAIUsage,
     OrchestrateRequest,
     OrchestrateResponse,
+    RevokeAPIKeyResponse,
 )
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
-from kernel.types import KernelRequest, Message, Role, RoutingStrategy
+from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
+from saas import SaaSStore, UsageRecord, UsageSummary
 
 router = APIRouter()
 
@@ -35,6 +40,29 @@ _VIRTUAL_MODEL_TO_STRATEGY: dict[str, RoutingStrategy] = {
 def _get_kernel(request: Request) -> AIKernel:
     """Retrieve the shared AIKernel instance attached to app.state."""
     return request.app.state.kernel  # type: ignore[no-any-return]
+
+
+def _get_store(request: Request) -> SaaSStore:
+    """Retrieve the shared SaaSStore instance attached to app.state."""
+    return request.app.state.store  # type: ignore[no-any-return]
+
+
+def _log_usage(store: SaaSStore, tenant_id: str, result: KernelResponse) -> None:
+    """Persist execution usage metrics for SaaS metering."""
+    store.record_usage(
+        UsageRecord(
+            request_id=result.request_id,
+            tenant_id=tenant_id,
+            task_category=result.decision.task_category.value,
+            strategy=result.decision.strategy.value,
+            models=",".join(result.contributing_models),
+            input_tokens=result.usage.input_tokens,
+            output_tokens=result.usage.output_tokens,
+            estimated_cost_usd=result.usage.estimated_cost_usd,
+            latency_ms=result.usage.latency_ms,
+            fallback_used=result.decision.fallback_used,
+        )
+    )
 
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
@@ -63,21 +91,29 @@ async def list_models(request: Request) -> ModelsListResponse:
 
 
 @router.post("/v1/orchestrate", response_model=OrchestrateResponse, tags=["orchestration"])
-async def orchestrate(payload: OrchestrateRequest, request: Request) -> OrchestrateResponse:
+async def orchestrate(
+    payload: OrchestrateRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> OrchestrateResponse:
     kernel = _get_kernel(request)
+    effective_tenant = (
+        tenant.tenant_id if tenant.key_id else (payload.tenant_id or tenant.tenant_id)
+    )
     kernel_req = KernelRequest(
         messages=payload.messages,
         strategy=payload.strategy,
-        tenant_id=payload.tenant_id,
+        tenant_id=effective_tenant,
         user_id=payload.user_id,
         temperature=payload.temperature,
         max_tokens=payload.max_tokens,
     )
     try:
         result = await kernel.execute(kernel_req)
-
     except (ProviderError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    _log_usage(_get_store(request), effective_tenant, result)
 
     return OrchestrateResponse(
         request_id=result.request_id,
@@ -89,14 +125,18 @@ async def orchestrate(payload: OrchestrateRequest, request: Request) -> Orchestr
 
 
 @router.post("/v1/chat/completions", response_model=OpenAIChatResponse, tags=["openai-compatible"])
-async def chat_completions(payload: OpenAIChatRequest, request: Request) -> OpenAIChatResponse:
-
+async def chat_completions(
+    payload: OpenAIChatRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> OpenAIChatResponse:
     kernel = _get_kernel(request)
     strategy = _VIRTUAL_MODEL_TO_STRATEGY.get(payload.model.lower(), RoutingStrategy.AUTO)
     messages = [Message(role=Role(m.role), content=m.content) for m in payload.messages]
     kernel_req = KernelRequest(
         messages=messages,
         strategy=strategy,
+        tenant_id=tenant.tenant_id,
         user_id=payload.user,
         temperature=payload.temperature,
         max_tokens=payload.max_tokens,
@@ -105,6 +145,8 @@ async def chat_completions(payload: OpenAIChatRequest, request: Request) -> Open
         result = await kernel.execute(kernel_req)
     except (ProviderError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    _log_usage(_get_store(request), tenant.tenant_id, result)
 
     return OpenAIChatResponse(
         id=f"chatcmpl-{result.request_id}",
@@ -118,3 +160,49 @@ async def chat_completions(payload: OpenAIChatRequest, request: Request) -> Open
             total_tokens=result.usage.total_tokens,
         ),
     )
+
+
+@router.get("/v1/usage", response_model=UsageSummary, tags=["saas"])
+async def get_usage(
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> UsageSummary:
+    """Return aggregated request, token, and cost metrics for the authenticated tenant."""
+    return _get_store(request).get_usage_summary(tenant.tenant_id)
+
+
+@router.post(
+    "/v1/admin/keys",
+    response_model=CreateAPIKeyResponse,
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+)
+async def create_api_key(payload: CreateAPIKeyRequest, request: Request) -> CreateAPIKeyResponse:
+    """Issue a new API key for a tenant (admin-only)."""
+    raw_key, record = _get_store(request).create_api_key(
+        tenant_id=payload.tenant_id,
+        name=payload.name,
+        rate_limit_per_minute=payload.rate_limit_per_minute,
+    )
+    return CreateAPIKeyResponse(
+        key_id=record.key_id,
+        tenant_id=record.tenant_id,
+        name=record.name,
+        api_key=raw_key,
+        rate_limit_per_minute=record.rate_limit_per_minute,
+        created_at=record.created_at,
+    )
+
+
+@router.delete(
+    "/v1/admin/keys/{key_id}",
+    response_model=RevokeAPIKeyResponse,
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+)
+async def revoke_api_key(key_id: str, request: Request) -> RevokeAPIKeyResponse:
+    """Revoke an existing tenant API key (admin-only)."""
+    revoked = _get_store(request).revoke_api_key(key_id)
+    if not revoked:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    return RevokeAPIKeyResponse(key_id=key_id, revoked=True)

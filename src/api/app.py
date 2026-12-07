@@ -5,20 +5,39 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from api.routes import router
+from config import Settings
 from kernel.factory import build_kernel_from_settings
 from kernel.orchestrator import AIKernel
+from saas import SaaSStore, SlidingWindowRateLimiter
 
 
-def create_app(kernel: AIKernel | None = None) -> FastAPI:
-    """Create and configure the FastAPI application wrapping AIKernel."""
+def create_app(
+    kernel: AIKernel | None = None,
+    *,
+    settings: Settings | None = None,
+    store: SaaSStore | None = None,
+    rate_limiter: SlidingWindowRateLimiter | None = None,
+    auth_enabled: bool | None = None,
+    admin_api_key: str | None = None,
+) -> FastAPI:
+    """Create and configure the FastAPI application wrapping AIKernel and SaaS services."""
+    resolved_settings = settings or Settings()
     app = FastAPI(
         title="AI Orchestration Kernel API",
         description=(
             "Unified multi-AI API with smart routing, parallel synthesis, and automatic fallback."
         ),
-        version="0.1.0",
+        version="0.2.0",
     )
-    app.state.kernel = kernel or build_kernel_from_settings()
+    app.state.kernel = kernel or build_kernel_from_settings(resolved_settings)
+    app.state.store = store or SaaSStore(db_path=resolved_settings.database_path)
+    app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
+    app.state.auth_enabled = (
+        resolved_settings.auth_enabled if auth_enabled is None else auth_enabled
+    )
+    app.state.admin_api_key = (
+        resolved_settings.admin_api_key if admin_api_key is None else admin_api_key
+    )
     app.include_router(router)
     return app
 

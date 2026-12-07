@@ -17,6 +17,9 @@ ENV/
 .env.local
 .env.*.local
 
+# Local SQLite database
+data/
+
 # Testing & Linting
 .pytest_cache/
 .ruff_cache/

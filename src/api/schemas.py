@@ -104,3 +104,26 @@ class OpenAIChatResponse(BaseModel):
     model: str
     choices: list[OpenAIChatChoice]
     usage: OpenAIUsage
+
+
+# --- SaaS Admin & Key Management Schemas ---
+
+
+class CreateAPIKeyRequest(BaseModel):
+    tenant_id: str = Field(min_length=1)
+    name: str = Field(default="default", min_length=1)
+    rate_limit_per_minute: int = Field(default=60, gt=0)
+
+
+class CreateAPIKeyResponse(BaseModel):
+    key_id: str
+    tenant_id: str
+    name: str
+    api_key: str  # Shown only once upon creation
+    rate_limit_per_minute: int
+    created_at: str
+
+
+class RevokeAPIKeyResponse(BaseModel):
+    key_id: str
+    revoked: bool

@@ -24,7 +24,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kernel", "src/api", "src/config.py"]
+packages = ["src/kernel", "src/api", "src/saas", "src/config.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

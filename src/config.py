@@ -33,3 +33,8 @@ class Settings(BaseSettings):
     use_mock_when_unconfigured: bool = True
     app_env: str = "development"
     log_level: str = "INFO"
+
+    # SaaS settings (Auth, Rate Limiting & SQLite Metering)
+    auth_enabled: bool = False
+    admin_api_key: str = ""
+    database_path: str = "data/saas.db"
