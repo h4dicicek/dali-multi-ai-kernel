@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from api.dependencies import TenantContext, require_admin, require_tenant
 from api.schemas import (
@@ -28,6 +30,15 @@ from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingSt
 from saas import SaaSStore, UsageRecord, UsageSummary
 
 router = APIRouter()
+
+_PLAYGROUND_HTML = Path(__file__).resolve().parent / "static" / "index.html"
+
+
+@router.get("/", include_in_schema=False)
+async def playground() -> FileResponse:
+    """Serve the built-in Web Playground & Usage Dashboard."""
+    return FileResponse(_PLAYGROUND_HTML)
+
 
 _VIRTUAL_MODEL_TO_STRATEGY: dict[str, RoutingStrategy] = {
     "auto": RoutingStrategy.AUTO,

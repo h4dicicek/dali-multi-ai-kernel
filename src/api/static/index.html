@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Orchestration Kernel — Playground & Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #121826;
+      --panel-2: #182135;
+      --border: #24304a;
+      --text: #e6edf7;
+      --muted: #8ea0bd;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.18);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .providers-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .provider-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.open { background: var(--red); }
+    .dot.half_open { background: var(--amber); }
+    .api-key-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      width: 210px;
+    }
+    a.docs-link {
+      color: #a5b4fc;
+      text-decoration: none;
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    a.docs-link:hover { border-color: var(--accent); }
+
+    main {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 {
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      resize: vertical;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+
+    .strategies { display: flex; flex-wrap: wrap; gap: 8px; }
+    .strat-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .strat-btn.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { border-color: var(--accent); background: var(--panel-2); }
+
+    .output-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      min-height: 160px;
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+    .meta-tag {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .score-list { display: flex; flex-direction: column; gap: 8px; }
+    .score-item { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+    .score-head { display: flex; justify-content: space-between; color: var(--text); }
+    .bar-bg {
+      height: 7px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.74rem; color: var(--muted); }
+    .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+    .reason-text { font-size: 0.83rem; color: var(--muted); }
+    .error-text { color: var(--red); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>AI Orchestration Kernel</span>
+      <span class="badge">v0.2 SaaS</span>
+    </div>
+    <div class="header-right">
+      <div class="providers-bar" id="providersBar"></div>
+      <input
+        id="apiKeyInput"
+        class="api-key-input"
+        type="password"
+        placeholder="Optional Bearer API Key (ak_live_...)"
+      />
+      <a class="docs-link" href="/docs" target="_blank">Swagger Docs</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Playground</h2>
+      <div class="chips">
+        <button class="chip" data-prompt="Debug this Python FastAPI async endpoint and optimize database queries.">Coding / Debug</button>
+        <button class="chip" data-prompt="Design a scalable SaaS architecture and compare microservices vs modular monolith trade-offs.">Architecture</button>
+        <button class="chip" data-prompt="What is the capital of Japan?">Fast QA</button>
+        <button class="chip" data-prompt="Solve the differential equation and show the proof step by step.">Math Proof</button>
+      </div>
+      <textarea id="promptInput" placeholder="Ask anything — the kernel will classify your task and select or synthesize the best AI models..."></textarea>
+
+      <div>
+        <div class="stat-label" style="margin-bottom:6px;">Routing Strategy</div>
+        <div class="strategies" id="strategyGroup">
+          <button class="strat-btn active" data-strategy="auto">auto</button>
+          <button class="strat-btn" data-strategy="quality">quality</button>
+          <button class="strat-btn" data-strategy="fast">fast</button>
+          <button class="strat-btn" data-strategy="economy">economy</button>
+          <button class="strat-btn" data-strategy="synthesize">synthesize (multi-AI)</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="runBtn">Run Orchestrate</button>
+        <button class="btn btn-secondary" id="streamBtn">Stream SSE (/v1/chat/completions)</button>
+      </div>
+
+      <div id="errorBox" class="error-text"></div>
+      <div class="output-box" id="outputBox">Response will appear here...</div>
+      <div class="meta-row" id="metaRow"></div>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      <section class="card">
+        <h2>Routing Decision X-Ray</h2>
+        <div class="meta-row" id="decisionBadges">
+          <span class="meta-tag">category: —</span>
+          <span class="meta-tag">fallback: —</span>
+        </div>
+        <p class="reason-text" id="decisionReason">Send a request to inspect how SmartRouter scored every candidate model.</p>
+        <div class="score-list" id="scoreList"></div>
+      </section>
+
+      <section class="card">
+        <h2>Live Usage Dashboard (/v1/usage)</h2>
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label">Total Requests</div>
+            <div class="stat-val" id="statReqs">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Total Tokens</div>
+            <div class="stat-val" id="statTokens">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Estimated Cost (USD)</div>
+            <div class="stat-val" id="statCost">$0.0000</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Avg Latency</div>
+            <div class="stat-val" id="statLatency">0 ms</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let selectedStrategy = "auto";
+
+    function authHeaders() {
+      const headers = { "Content-Type": "application/json" };
+      const key = document.getElementById("apiKeyInput").value.trim();
+      if (key) headers["Authorization"] = `Bearer ${key}`;
+      return headers;
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        const bar = document.getElementById("providersBar");
+        bar.innerHTML = "";
+        for (const [name, state] of Object.entries(data.providers || {})) {
+          const pill = document.createElement("span");
+          pill.className = "provider-pill";
+          pill.innerHTML = `<span class="dot ${state}"></span>${name}`;
+          bar.appendChild(pill);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadUsage() {
+      try {
+        const res = await fetch("/v1/usage", { headers: authHeaders() });
+        if (!res.ok) return;
+        const u = await res.json();
+        document.getElementById("statReqs").textContent = u.total_requests;
+        document.getElementById("statTokens").textContent = u.total_input_tokens + u.total_output_tokens;
+        document.getElementById("statCost").textContent = `$${Number(u.total_cost_usd).toFixed(4)}`;
+        document.getElementById("statLatency").textContent = `${u.avg_latency_ms} ms`;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderDecision(decision) {
+      document.getElementById("decisionBadges").innerHTML = `
+        <span class="meta-tag">category: <strong>${decision.task_category}</strong></span>
+        <span class="meta-tag">strategy: <strong>${decision.strategy}</strong></span>
+        <span class="meta-tag">fallback: <strong>${decision.fallback_used ? "yes" : "no"}</strong></span>
+      `;
+      document.getElementById("decisionReason").textContent = decision.reason;
+
+      const list = document.getElementById("scoreList");
+      list.innerHTML = "";
+      for (const [modelId, score] of Object.entries(decision.scores || {})) {
+        const pct = Math.min(100, Math.round(score * 100));
+        const selected = decision.selected_models.includes(modelId) ? " ★" : "";
+        const item = document.createElement("div");
+        item.className = "score-item";
+        item.innerHTML = `
+          <div class="score-head"><span>${modelId}${selected}</span><span>${score}</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+        `;
+        list.appendChild(item);
+      }
+    }
+
+    async function runOrchestrate() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      const errBox = document.getElementById("errorBox");
+      const outBox = document.getElementById("outputBox");
+      errBox.textContent = "";
+      if (!prompt) { errBox.textContent = "Please enter a prompt."; return; }
+
+      outBox.textContent = "Orchestrating...";
+      try {
+        const res = await fetch("/v1/orchestrate", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            messages: [{ role: "user", content: prompt }],
+            strategy: selectedStrategy,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = `HTTP ${res.status}: ${data.detail || "Request failed"}`;
+          outBox.textContent = "";
+          return;
+        }
+        outBox.textContent = data.content;
+        renderDecision(data.decision);
+        document.getElementById("metaRow").innerHTML = `
+          <span class="meta-tag">models: ${data.contributing_models.join(", ")}</span>
+          <span class="meta-tag">tokens: ${data.usage.input_tokens} in / ${data.usage.output_tokens} out</span>
+          <span class="meta-tag">latency: ${data.usage.latency_ms} ms</span>
+        `;
+        loadUsage();
+        loadHealth();
+      } catch (e) {
+        errBox.textContent = String(e);
+      }
+    }
+
+    async function runStream() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      const errBox = document.getElementById("errorBox");
+      const outBox = document.getElementById("outputBox");
+      errBox.textContent = "";
+      if (!prompt) { errBox.textContent = "Please enter a prompt."; return; }
+
+      outBox.textContent = "";
+      try {
+        const res = await fetch("/v1/chat/completions", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            model: `auto:${selectedStrategy}`,
+            stream: true,
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          errBox.textContent = `HTTP ${res.status}: ${err.detail || "Stream failed"}`;
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let modelLabel = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const raw = line.slice(6).trim();
+            if (raw === "[DONE]") continue;
+            const chunk = JSON.parse(raw);
+            modelLabel = chunk.model || modelLabel;
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) outBox.textContent += delta;
+          }
+        }
+        document.getElementById("metaRow").innerHTML = `
+          <span class="meta-tag">streamed from: ${modelLabel}</span>
+        `;
+        loadUsage();
+      } catch (e) {
+        errBox.textContent = String(e);
+      }
+    }
+
+    document.querySelectorAll(".strat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".strat-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedStrategy = btn.dataset.strategy;
+      });
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.getElementById("promptInput").value = chip.dataset.prompt;
+      });
+    });
+
+    document.getElementById("runBtn").addEventListener("click", runOrchestrate);
+    document.getElementById("streamBtn").addEventListener("click", runStream);
+
+    loadHealth();
+    loadUsage();
+  </script>
+</body>
+</html>

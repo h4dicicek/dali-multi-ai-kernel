@@ -23,6 +23,15 @@ def _make_client() -> TestClient:
     return TestClient(app)
 
 
+def test_playground_html_served_at_root() -> None:
+    client = _make_client()
+    resp = client.get("/")
+
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "AI Orchestration Kernel" in resp.text
+
+
 def test_health_endpoint() -> None:
     client = _make_client()
     resp = client.get("/health")
