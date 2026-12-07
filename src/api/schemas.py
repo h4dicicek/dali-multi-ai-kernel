@@ -1,0 +1,106 @@
+"""HTTP request and response schemas for the FastAPI layer.
+
+Kept strictly separate from kernel internals (see ADR-001).
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from kernel.types import (
+    Message,
+    RoutingDecision,
+    RoutingStrategy,
+    UsageMetrics,
+)
+
+
+class HealthResponse(BaseModel):
+    """System and provider health status."""
+
+    status: str = "ok"
+    providers: dict[str, str] = Field(default_factory=dict)
+
+
+class ModelInfo(BaseModel):
+    """Public summary of a registered model."""
+
+    id: str
+    provider: str
+    speed_score: float
+    cost_efficiency: float
+    context_window: int
+
+
+class ModelsListResponse(BaseModel):
+    """List of available models."""
+
+    object: Literal["list"] = "list"
+    data: list[ModelInfo]
+
+
+class OrchestrateRequest(BaseModel):
+    """Native smart orchestration request."""
+
+    messages: list[Message] = Field(min_length=1)
+    strategy: RoutingStrategy = RoutingStrategy.AUTO
+    tenant_id: str | None = None
+    user_id: str | None = None
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, gt=0)
+
+
+class OrchestrateResponse(BaseModel):
+    """Native orchestration response with full routing transparency and metrics."""
+
+    request_id: str
+    content: str
+    decision: RoutingDecision
+    usage: UsageMetrics
+    contributing_models: list[str]
+
+
+# --- OpenAI-Compatible /v1/chat/completions Schemas ---
+
+
+class OpenAIChatMessage(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: str = Field(min_length=1)
+
+
+class OpenAIChatRequest(BaseModel):
+    """OpenAI-compatible chat completions request.
+
+    Supports virtual routing models: 'auto', 'auto:quality', 'auto:fast',
+    'auto:economy', and 'auto:synthesize'.
+    """
+
+    model: str = "auto"
+    messages: list[OpenAIChatMessage] = Field(min_length=1)
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, gt=0)
+    user: str | None = None
+
+
+class OpenAIChatChoice(BaseModel):
+    index: int = 0
+    message: OpenAIChatMessage
+    finish_reason: str = "stop"
+
+
+class OpenAIUsage(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+
+
+class OpenAIChatResponse(BaseModel):
+    id: str
+    object: Literal["chat.completion"] = "chat.completion"
+    created: int = Field(default_factory=lambda: int(time.time()))
+    model: str
+    choices: list[OpenAIChatChoice]
+    usage: OpenAIUsage
