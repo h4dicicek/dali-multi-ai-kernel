@@ -76,8 +76,6 @@ class RoutingDecision(BaseModel):
     fallback_used: bool = False
 
 
-
-
 class KernelRequest(BaseModel):
     """Standard request contract entering the kernel."""
 
