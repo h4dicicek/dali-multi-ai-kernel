@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Orchestration Kernel — Playground & Dashboard</title>
+  <title>AI Orchestration Kernel — SaaS Console</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -32,7 +32,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 16px 24px;
+      padding: 14px 24px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
     }
@@ -44,6 +44,23 @@
       background: rgba(99, 102, 241, 0.18);
       color: #a5b4fc;
       border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    .nav-tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--panel-2); }
+    .tab-btn.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent);
+      color: #fff;
     }
     .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .providers-bar { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -61,15 +78,16 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
     .dot.open { background: var(--red); }
     .dot.half_open { background: var(--amber); }
-    .api-key-input {
+    input[type="text"], input[type="password"], input[type="number"] {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 10px;
+      padding: 7px 10px;
       border-radius: 8px;
-      font-size: 0.8rem;
-      width: 210px;
+      font-size: 0.84rem;
     }
+    input:focus { outline: none; border-color: var(--accent); }
+    .api-key-input { width: 205px; }
     a.docs-link {
       color: #a5b4fc;
       text-decoration: none;
@@ -80,17 +98,17 @@
     }
     a.docs-link:hover { border-color: var(--accent); }
 
-    main {
-      max-width: 1280px;
-      margin: 24px auto;
-      padding: 0 20px;
+    .container { max-width: 1280px; margin: 22px auto; padding: 0 20px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 {
       display: grid;
       grid-template-columns: 1.35fr 1fr;
       gap: 20px;
     }
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -100,8 +118,9 @@
       flex-direction: column;
       gap: 14px;
     }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .card h2 {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
@@ -148,32 +167,39 @@
       font-weight: 600;
     }
 
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: 9px;
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       cursor: pointer;
     }
     .btn:hover { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary {
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
     }
     .btn-secondary:hover { border-color: var(--accent); background: var(--panel-2); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
 
     .output-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
-      min-height: 160px;
+      min-height: 150px;
       white-space: pre-wrap;
       font-size: 0.92rem;
       color: var(--text);
@@ -185,6 +211,9 @@
       padding: 3px 8px;
       border-radius: 6px;
     }
+    .tag-green { color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .tag-red { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .tag-amber { color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
 
     .score-list { display: flex; flex-direction: column; gap: 8px; }
     .score-item { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
@@ -198,11 +227,7 @@
     }
     .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .stat {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -212,14 +237,59 @@
     .stat-label { font-size: 0.74rem; color: var(--muted); }
     .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
     .reason-text { font-size: 0.83rem; color: var(--muted); }
-    .error-text { color: var(--red); font-size: 0.85rem; }
+    .error-text { color: var(--red); font-size: 0.84rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.75rem; color: var(--muted); }
+    .key-banner {
+      display: none;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #bbf7d0;
+      word-break: break-all;
+    }
+    .key-banner code {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      background: var(--bg);
+      border-radius: 6px;
+      color: #fff;
+      font-family: Consolas, monospace;
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <span>AI Orchestration Kernel</span>
-      <span class="badge">v0.2 SaaS</span>
+    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+      <div class="brand">
+        <span>AI Orchestration Kernel</span>
+        <span class="badge">v0.4 SaaS</span>
+      </div>
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="playground">Playground</button>
+        <button class="tab-btn" data-tab="history">Usage History</button>
+        <button class="tab-btn" data-tab="admin">Admin Keys</button>
+      </nav>
     </div>
     <div class="header-right">
       <div class="providers-bar" id="providersBar"></div>
@@ -227,79 +297,181 @@
         id="apiKeyInput"
         class="api-key-input"
         type="password"
-        placeholder="Optional Bearer API Key (ak_live_...)"
+        placeholder="Optional Bearer Key (ak_live_...)"
       />
       <a class="docs-link" href="/docs" target="_blank">Swagger Docs</a>
     </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>Playground</h2>
-      <div class="chips">
-        <button class="chip" data-prompt="Debug this Python FastAPI async endpoint and optimize database queries.">Coding / Debug</button>
-        <button class="chip" data-prompt="Design a scalable SaaS architecture and compare microservices vs modular monolith trade-offs.">Architecture</button>
-        <button class="chip" data-prompt="What is the capital of Japan?">Fast QA</button>
-        <button class="chip" data-prompt="Solve the differential equation and show the proof step by step.">Math Proof</button>
-      </div>
-      <textarea id="promptInput" placeholder="Ask anything — the kernel will classify your task and select or synthesize the best AI models..."></textarea>
+  <div class="container">
+    <!-- TAB 1: PLAYGROUND -->
+    <div id="tab-playground" class="tab-panel active">
+      <div class="grid-2">
+        <section class="card">
+          <h2>Playground</h2>
+          <div class="chips">
+            <button class="chip" data-prompt="Debug this Python FastAPI async endpoint and optimize database queries.">Coding / Debug</button>
+            <button class="chip" data-prompt="Design a scalable SaaS architecture and compare microservices vs modular monolith trade-offs.">Architecture</button>
+            <button class="chip" data-prompt="What is the capital of Japan?">Fast QA</button>
+            <button class="chip" data-prompt="Solve the differential equation and show the proof step by step.">Math Proof</button>
+          </div>
+          <textarea id="promptInput" placeholder="Ask anything — the kernel will classify your task and select, synthesize, or critique with the best AI models..."></textarea>
 
-      <div>
-        <div class="stat-label" style="margin-bottom:6px;">Routing Strategy</div>
-        <div class="strategies" id="strategyGroup">
-          <button class="strat-btn active" data-strategy="auto">auto</button>
-          <button class="strat-btn" data-strategy="quality">quality</button>
-          <button class="strat-btn" data-strategy="fast">fast</button>
-          <button class="strat-btn" data-strategy="economy">economy</button>
-          <button class="strat-btn" data-strategy="synthesize">synthesize (multi-AI)</button>
-          <button class="strat-btn" data-strategy="critic">critic (producer + reviewer)</button>
+          <div>
+            <div class="stat-label" style="margin-bottom:6px;">Routing Strategy</div>
+            <div class="strategies" id="strategyGroup">
+              <button class="strat-btn active" data-strategy="auto">auto</button>
+              <button class="strat-btn" data-strategy="quality">quality</button>
+              <button class="strat-btn" data-strategy="fast">fast</button>
+              <button class="strat-btn" data-strategy="economy">economy</button>
+              <button class="strat-btn" data-strategy="synthesize">synthesize (multi-AI)</button>
+              <button class="strat-btn" data-strategy="critic">critic (producer + reviewer)</button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn" id="runBtn">Run Orchestrate</button>
+            <button class="btn btn-secondary" id="streamBtn">Stream SSE (/v1/chat/completions)</button>
+          </div>
+
+          <div id="errorBox" class="error-text"></div>
+          <div class="output-box" id="outputBox">Response will appear here...</div>
+          <div class="meta-row" id="metaRow"></div>
+        </section>
+
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <section class="card">
+            <h2>Routing Decision X-Ray</h2>
+            <div class="meta-row" id="decisionBadges">
+              <span class="meta-tag">category: —</span>
+              <span class="meta-tag">fallback: —</span>
+            </div>
+            <p class="reason-text" id="decisionReason">Send a request to inspect how SmartRouter scored every candidate model.</p>
+            <div class="score-list" id="scoreList"></div>
+          </section>
+
+          <section class="card">
+            <h2>Live Usage Summary (/v1/usage)</h2>
+            <div class="stats-grid">
+              <div class="stat">
+                <div class="stat-label">Total Requests</div>
+                <div class="stat-val" id="statReqs">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Total Tokens</div>
+                <div class="stat-val" id="statTokens">0</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Estimated Cost (USD)</div>
+                <div class="stat-val" id="statCost">$0.0000</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">Avg Latency</div>
+                <div class="stat-val" id="statLatency">0 ms</div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
+    </div>
 
-      <div class="actions">
-        <button class="btn" id="runBtn">Run Orchestrate</button>
-        <button class="btn btn-secondary" id="streamBtn">Stream SSE (/v1/chat/completions)</button>
-      </div>
-
-      <div id="errorBox" class="error-text"></div>
-      <div class="output-box" id="outputBox">Response will appear here...</div>
-      <div class="meta-row" id="metaRow"></div>
-    </section>
-
-    <div style="display:flex; flex-direction:column; gap:20px;">
+    <!-- TAB 2: USAGE HISTORY -->
+    <div id="tab-history" class="tab-panel">
       <section class="card">
-        <h2>Routing Decision X-Ray</h2>
-        <div class="meta-row" id="decisionBadges">
-          <span class="meta-tag">category: —</span>
-          <span class="meta-tag">fallback: —</span>
+        <div class="card-header">
+          <h2>Recent Execution History (/v1/usage/history)</h2>
+          <button class="btn btn-secondary" id="refreshHistoryBtn">Refresh</button>
         </div>
-        <p class="reason-text" id="decisionReason">Send a request to inspect how SmartRouter scored every candidate model.</p>
-        <div class="score-list" id="scoreList"></div>
-      </section>
-
-      <section class="card">
-        <h2>Live Usage Dashboard (/v1/usage)</h2>
-        <div class="stats-grid">
-          <div class="stat">
-            <div class="stat-label">Total Requests</div>
-            <div class="stat-val" id="statReqs">0</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Total Tokens</div>
-            <div class="stat-val" id="statTokens">0</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Estimated Cost (USD)</div>
-            <div class="stat-val" id="statCost">$0.0000</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Avg Latency</div>
-            <div class="stat-val" id="statLatency">0 ms</div>
-          </div>
+        <div id="historyError" class="error-text"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Category</th>
+                <th>Strategy</th>
+                <th>Models</th>
+                <th>Tokens (In / Out)</th>
+                <th>Cost (USD)</th>
+                <th>Latency</th>
+                <th>Fallback</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="8" style="color:var(--muted);">No requests recorded yet.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
-  </main>
+
+    <!-- TAB 3: ADMIN KEYS -->
+    <div id="tab-admin" class="tab-panel">
+      <div style="display:flex; flex-direction:column; gap:20px;">
+        <section class="card">
+          <div class="card-header">
+            <h2>Admin Authentication</h2>
+            <button class="btn btn-secondary" id="loadKeysBtn">Load Keys</button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="adminKeyInput">X-Admin-Key (matches ADMIN_API_KEY in .env)</label>
+              <input id="adminKeyInput" type="password" placeholder="Enter your ADMIN_API_KEY" />
+            </div>
+          </div>
+          <div id="adminError" class="error-text"></div>
+        </section>
+
+        <section class="card">
+          <h2>Issue New Tenant API Key</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label for="newTenantId">Tenant ID</label>
+              <input id="newTenantId" type="text" placeholder="e.g. acme-corp" />
+            </div>
+            <div class="field">
+              <label for="newKeyName">Key Name</label>
+              <input id="newKeyName" type="text" value="default" />
+            </div>
+            <div class="field">
+              <label for="newRateLimit">Rate Limit (req / min)</label>
+              <input id="newRateLimit" type="number" value="60" min="1" />
+            </div>
+            <div class="field">
+              <label for="newBudget">Monthly Budget USD (optional)</label>
+              <input id="newBudget" type="number" step="0.01" min="0.01" placeholder="No cap" />
+            </div>
+            <div class="field">
+              <button class="btn" id="createKeyBtn">Create API Key</button>
+            </div>
+          </div>
+          <div id="newKeyBanner" class="key-banner"></div>
+        </section>
+
+        <section class="card">
+          <h2>Issued API Keys</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Key ID</th>
+                  <th>Tenant</th>
+                  <th>Name</th>
+                  <th>Rate Limit</th>
+                  <th>Budget (USD)</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="keysBody">
+                <tr><td colspan="7" style="color:var(--muted);">Enter X-Admin-Key and click "Load Keys".</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
 
   <script>
     let selectedStrategy = "auto";
@@ -309,6 +481,13 @@
       const key = document.getElementById("apiKeyInput").value.trim();
       if (key) headers["Authorization"] = `Bearer ${key}`;
       return headers;
+    }
+
+    function adminHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-Admin-Key": document.getElementById("adminKeyInput").value.trim(),
+      };
     }
 
     async function loadHealth() {
@@ -323,9 +502,7 @@
           pill.innerHTML = `<span class="dot ${state}"></span>${name}`;
           bar.appendChild(pill);
         }
-      } catch (e) {
-        console.error(e);
-      }
+      } catch (e) { console.error(e); }
     }
 
     async function loadUsage() {
@@ -337,16 +514,132 @@
         document.getElementById("statTokens").textContent = u.total_input_tokens + u.total_output_tokens;
         document.getElementById("statCost").textContent = `$${Number(u.total_cost_usd).toFixed(4)}`;
         document.getElementById("statLatency").textContent = `${u.avg_latency_ms} ms`;
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadHistory() {
+      const errEl = document.getElementById("historyError");
+      const tbody = document.getElementById("historyBody");
+      errEl.textContent = "";
+      try {
+        const res = await fetch("/v1/usage/history?limit=50", { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Failed to load history"}`;
+          return;
+        }
+        if (!data.length) {
+          tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">No requests recorded yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = data.map((r) => `
+          <tr>
+            <td>${(r.created_at || "").replace("T", " ").slice(0, 19)}</td>
+            <td><span class="meta-tag">${r.task_category}</span></td>
+            <td><span class="meta-tag">${r.strategy}</span></td>
+            <td>${r.models}</td>
+            <td>${r.input_tokens} / ${r.output_tokens}</td>
+            <td>$${Number(r.estimated_cost_usd).toFixed(5)}</td>
+            <td>${r.latency_ms} ms</td>
+            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${r.fallback_used ? "yes" : "no"}</span></td>
+          </tr>
+        `).join("");
       } catch (e) {
-        console.error(e);
+        errEl.textContent = String(e);
       }
     }
+
+    async function loadKeys() {
+      const errEl = document.getElementById("adminError");
+      const tbody = document.getElementById("keysBody");
+      errEl.textContent = "";
+      try {
+        const res = await fetch("/v1/admin/keys", { headers: adminHeaders() });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Unauthorized"}`;
+          return;
+        }
+        if (!data.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No API keys issued yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = data.map((k) => `
+          <tr>
+            <td><code>${k.key_id}</code></td>
+            <td>${k.tenant_id}</td>
+            <td>${k.name}</td>
+            <td>${k.rate_limit_per_minute} / min</td>
+            <td>${k.monthly_budget_usd != null ? "$" + Number(k.monthly_budget_usd).toFixed(2) : "∞"}</td>
+            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${k.is_active ? "active" : "revoked"}</span></td>
+            <td>${k.is_active ? `<button class="btn btn-danger" onclick="revokeKey('${k.key_id}')">Revoke</button>` : "—"}</td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        errEl.textContent = String(e);
+      }
+    }
+
+    async function createKey() {
+      const errEl = document.getElementById("adminError");
+      const banner = document.getElementById("newKeyBanner");
+      errEl.textContent = "";
+      banner.style.display = "none";
+
+      const tenantId = document.getElementById("newTenantId").value.trim();
+      const name = document.getElementById("newKeyName").value.trim() || "default";
+      const rateLimit = parseInt(document.getElementById("newRateLimit").value, 10) || 60;
+      const budgetRaw = document.getElementById("newBudget").value.trim();
+      if (!tenantId) { errEl.textContent = "Tenant ID is required."; return; }
+
+      const body = { tenant_id: tenantId, name, rate_limit_per_minute: rateLimit };
+      if (budgetRaw) body.monthly_budget_usd = parseFloat(budgetRaw);
+
+      try {
+        const res = await fetch("/v1/admin/keys", {
+          method: "POST",
+          headers: adminHeaders(),
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Failed to create key"}`;
+          return;
+        }
+        banner.innerHTML = `<strong>Key created! Copy now (shown once):</strong><br /><code>${data.api_key}</code>`;
+        banner.style.display = "block";
+        document.getElementById("apiKeyInput").value = data.api_key;
+        loadKeys();
+      } catch (e) {
+        errEl.textContent = String(e);
+      }
+    }
+
+    async function revokeKey(keyId) {
+      const errEl = document.getElementById("adminError");
+      errEl.textContent = "";
+      try {
+        const res = await fetch(`/v1/admin/keys/${keyId}`, {
+          method: "DELETE",
+          headers: adminHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Revoke failed"}`;
+          return;
+        }
+        loadKeys();
+      } catch (e) {
+        errEl.textContent = String(e);
+      }
+    }
+    window.revokeKey = revokeKey;
 
     function renderDecision(decision) {
       document.getElementById("decisionBadges").innerHTML = `
         <span class="meta-tag">category: <strong>${decision.task_category}</strong></span>
         <span class="meta-tag">strategy: <strong>${decision.strategy}</strong></span>
-        <span class="meta-tag">fallback: <strong>${decision.fallback_used ? "yes" : "no"}</strong></span>
+        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">fallback: <strong>${decision.fallback_used ? "yes" : "no"}</strong></span>
       `;
       document.getElementById("decisionReason").textContent = decision.reason;
 
@@ -393,6 +686,7 @@
         document.getElementById("metaRow").innerHTML = `
           <span class="meta-tag">models: ${data.contributing_models.join(", ")}</span>
           <span class="meta-tag">tokens: ${data.usage.input_tokens} in / ${data.usage.output_tokens} out</span>
+          <span class="meta-tag">cost: $${Number(data.usage.estimated_cost_usd).toFixed(5)}</span>
           <span class="meta-tag">latency: ${data.usage.latency_ms} ms</span>
         `;
         loadUsage();
@@ -455,6 +749,16 @@
       }
     }
 
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        if (btn.dataset.tab === "history") loadHistory();
+      });
+    });
+
     document.querySelectorAll(".strat-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".strat-btn").forEach((b) => b.classList.remove("active"));
@@ -471,6 +775,9 @@
 
     document.getElementById("runBtn").addEventListener("click", runOrchestrate);
     document.getElementById("streamBtn").addEventListener("click", runStream);
+    document.getElementById("refreshHistoryBtn").addEventListener("click", loadHistory);
+    document.getElementById("loadKeysBtn").addEventListener("click", loadKeys);
+    document.getElementById("createKeyBtn").addEventListener("click", createKey);
 
     loadHealth();
     loadUsage();

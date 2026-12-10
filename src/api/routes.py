@@ -27,7 +27,7 @@ from api.streaming import stream_kernel_response
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
 from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
-from saas import SaaSStore, UsageRecord, UsageSummary
+from saas import SaaSStore, TenantKeyRecord, UsageRecord, UsageSummary
 
 router = APIRouter()
 
@@ -204,6 +204,20 @@ async def get_usage_history(
 ) -> list[UsageRecord]:
     """Return recent execution logs for the authenticated tenant, newest first."""
     return _get_store(request).get_usage_history(tenant.tenant_id, limit=limit)
+
+
+@router.get(
+    "/v1/admin/keys",
+    response_model=list[TenantKeyRecord],
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+)
+async def list_api_keys(
+    request: Request,
+    tenant_id: str | None = None,
+) -> list[TenantKeyRecord]:
+    """List tenant API key metadata (admin-only)."""
+    return _get_store(request).list_api_keys(tenant_id=tenant_id)
 
 
 @router.post(

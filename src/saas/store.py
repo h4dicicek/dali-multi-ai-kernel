@@ -186,6 +186,42 @@ class SaaSStore:
             )
         return cursor.rowcount > 0
 
+    def list_api_keys(self, tenant_id: str | None = None) -> list[TenantKeyRecord]:
+        """List API key metadata records (never exposing hashes or secrets)."""
+        if tenant_id is not None:
+            rows = self._conn.execute(
+                """
+                SELECT key_id, tenant_id, name, rate_limit_per_minute,
+                       monthly_budget_usd, is_active, created_at
+                FROM api_keys
+                WHERE tenant_id = ?
+                ORDER BY rowid DESC
+                """,
+                (tenant_id,),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                """
+                SELECT key_id, tenant_id, name, rate_limit_per_minute,
+                       monthly_budget_usd, is_active, created_at
+                FROM api_keys
+                ORDER BY rowid DESC
+                """
+            ).fetchall()
+
+        return [
+            TenantKeyRecord(
+                key_id=row["key_id"],
+                tenant_id=row["tenant_id"],
+                name=row["name"],
+                rate_limit_per_minute=int(row["rate_limit_per_minute"]),
+                monthly_budget_usd=row["monthly_budget_usd"],
+                is_active=bool(row["is_active"]),
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
     def record_usage(self, record: UsageRecord) -> None:
         """Persist a single request's usage metrics."""
         created_at = record.created_at or datetime.now(UTC).isoformat()

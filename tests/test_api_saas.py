@@ -55,6 +55,11 @@ def test_saas_auth_usage_rate_limit_and_revocation_flow() -> None:
     key_id = key_data["key_id"]
     headers = {"Authorization": f"Bearer {api_key}"}
 
+    # 3b. Admin can list issued keys without exposing raw secrets
+    listed = client.get("/v1/admin/keys", headers={"X-Admin-Key": "super-secret-admin"})
+    assert listed.status_code == 200
+    assert any(k["key_id"] == key_id and k["is_active"] is True for k in listed.json())
+
     # 4. Authenticated request succeeds and logs usage
     r1 = client.post(
         "/v1/orchestrate",
