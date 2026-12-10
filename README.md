@@ -157,6 +157,7 @@ curl -X POST http://localhost:8000/v1/admin/keys \
 ## Documentation
 
 - [01 — Requirements Specification](docs/01-requirements.md)
+- [02 — Production Deployment Guide](docs/02-deployment.md)
 - [ADR-001 — Kernel-First & Provider-Agnostic Architecture](docs/adr/001-kernel-first-architecture.md)
 
 ## Next Milestones

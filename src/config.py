@@ -36,7 +36,13 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
 
-    # SaaS settings (Auth, Rate Limiting & SQLite Metering)
+    # SaaS settings (Auth, Rate Limiting, CORS & SQLite Metering)
     auth_enabled: bool = False
     admin_api_key: str = ""
     database_path: str = "data/saas.db"
+    cors_origins: str = "*"
+
+    def parsed_cors_origins(self) -> list[str]:
+        """Split comma-separated CORS_ORIGINS into a clean list."""
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return origins or ["*"]

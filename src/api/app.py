@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from api.middleware import RequestLoggingMiddleware, configure_logging
 from api.routes import router
 from config import Settings
 from kernel.factory import build_kernel_from_settings
@@ -22,13 +24,24 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application wrapping AIKernel and SaaS services."""
     resolved_settings = settings or Settings()
+    configure_logging(resolved_settings.log_level)
+
     app = FastAPI(
         title="AI Orchestration Kernel API",
         description=(
             "Unified multi-AI API with smart routing, parallel synthesis, and automatic fallback."
         ),
-        version="0.2.0",
+        version="0.4.0",
     )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.parsed_cors_origins(),
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(RequestLoggingMiddleware)
+
     app.state.kernel = kernel or build_kernel_from_settings(resolved_settings)
     app.state.store = store or SaaSStore(db_path=resolved_settings.database_path)
     app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
