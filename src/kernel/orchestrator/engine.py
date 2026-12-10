@@ -10,7 +10,7 @@ from kernel.orchestrator.synthesizer import ResponseSynthesizer
 from kernel.providers import BaseProvider, ProviderError, ProviderResult
 from kernel.registry import CircuitBreaker, ModelRegistry, create_default_registry
 from kernel.router import SmartRouter
-from kernel.types import KernelRequest, KernelResponse, RoutingStrategy
+from kernel.types import KernelRequest, KernelResponse
 
 
 class AIKernel:
@@ -122,7 +122,7 @@ class AIKernel:
         start = time.perf_counter()
         decision = self.router.route(request, available_providers=set(self.providers.keys()))
 
-        if request.strategy == RoutingStrategy.SYNTHESIZE and len(decision.selected_models) > 1:
+        if decision.execution_mode == "synthesize" and len(decision.selected_models) > 1:
             raw_results = await asyncio.gather(
                 *(self._call_model(mid, request) for mid in decision.selected_models),
                 return_exceptions=True,
@@ -156,7 +156,7 @@ class AIKernel:
                 usage=usage,
                 contributing_models=contributing,
             )
-        elif request.strategy == RoutingStrategy.CRITIC and len(decision.selected_models) >= 2:
+        elif decision.execution_mode == "critic" and len(decision.selected_models) >= 2:
             final_result, all_calls, critic_failed = await self._execute_critic_refiner(
                 request,
                 producer_id=decision.selected_models[0],

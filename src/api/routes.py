@@ -10,8 +10,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from api.dependencies import TenantContext, require_admin, require_tenant
 from api.schemas import (
+    ConversationDetailResponse,
     CreateAPIKeyRequest,
     CreateAPIKeyResponse,
+    CreateConversationRequest,
+    CreateProjectRequest,
     HealthResponse,
     ModelInfo,
     ModelsListResponse,
@@ -23,12 +26,21 @@ from api.schemas import (
     OrchestrateRequest,
     OrchestrateResponse,
     RevokeAPIKeyResponse,
+    SendMessageRequest,
+    SendMessageResponse,
 )
 from api.streaming import stream_kernel_response
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
 from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
-from saas import SaaSStore, TenantKeyRecord, UsageRecord, UsageSummary
+from saas import (
+    ConversationRecord,
+    ProjectRecord,
+    SaaSStore,
+    TenantKeyRecord,
+    UsageRecord,
+    UsageSummary,
+)
 
 logger = logging.getLogger("ai_kernel.api")
 
@@ -268,3 +280,181 @@ async def revoke_api_key(key_id: str, request: Request) -> RevokeAPIKeyResponse:
     if not revoked:
         raise HTTPException(status_code=404, detail="API key not found.")
     return RevokeAPIKeyResponse(key_id=key_id, revoked=True)
+
+
+# --- Workspace Projects & Persistent Conversations ---
+
+
+@router.get("/v1/projects", response_model=list[ProjectRecord], tags=["workspace"])
+async def list_projects(
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> list[ProjectRecord]:
+    """List all projects belonging to the authenticated tenant."""
+    return _get_store(request).list_projects(tenant.tenant_id)
+
+
+@router.post("/v1/projects", response_model=ProjectRecord, tags=["workspace"])
+async def create_project(
+    payload: CreateProjectRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ProjectRecord:
+    """Create a new project workspace with optional shared system instructions."""
+    return _get_store(request).create_project(
+        tenant_id=tenant.tenant_id,
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        system_prompt=payload.system_prompt.strip(),
+    )
+
+
+@router.delete("/v1/projects/{project_id}", tags=["workspace"])
+async def delete_project(
+    project_id: str,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, bool | str]:
+    """Delete a project (detaches its conversations without deleting messages)."""
+    deleted = _get_store(request).delete_project(tenant.tenant_id, project_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return {"project_id": project_id, "deleted": True}
+
+
+@router.get("/v1/conversations", response_model=list[ConversationRecord], tags=["workspace"])
+async def list_conversations(
+    request: Request,
+    project_id: str | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> list[ConversationRecord]:
+    """List persistent conversations, optionally filtered by project."""
+    return _get_store(request).list_conversations(
+        tenant.tenant_id, project_id=project_id, limit=limit
+    )
+
+
+@router.post("/v1/conversations", response_model=ConversationRecord, tags=["workspace"])
+async def create_conversation(
+    payload: CreateConversationRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ConversationRecord:
+    """Create a new persistent conversation (optionally inside a project)."""
+    store = _get_store(request)
+    if payload.project_id is not None:
+        if store.get_project(tenant.tenant_id, payload.project_id) is None:
+            raise HTTPException(status_code=404, detail="Project not found.")
+    return store.create_conversation(
+        tenant_id=tenant.tenant_id,
+        title=payload.title.strip() or "New Chat",
+        project_id=payload.project_id,
+    )
+
+
+@router.get(
+    "/v1/conversations/{conversation_id}",
+    response_model=ConversationDetailResponse,
+    tags=["workspace"],
+)
+async def get_conversation(
+    conversation_id: str,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ConversationDetailResponse:
+    """Retrieve a conversation along with its full message history."""
+    store = _get_store(request)
+    conv = store.get_conversation(tenant.tenant_id, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = store.get_chat_messages(tenant.tenant_id, conversation_id)
+    return ConversationDetailResponse(conversation=conv, messages=messages)
+
+
+@router.delete("/v1/conversations/{conversation_id}", tags=["workspace"])
+async def delete_conversation(
+    conversation_id: str,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, bool | str]:
+    """Delete a conversation and all of its persisted messages."""
+    deleted = _get_store(request).delete_conversation(tenant.tenant_id, conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"conversation_id": conversation_id, "deleted": True}
+
+
+@router.post(
+    "/v1/conversations/{conversation_id}/messages",
+    response_model=SendMessageResponse,
+    tags=["workspace"],
+)
+async def send_conversation_message(
+    conversation_id: str,
+    payload: SendMessageRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> SendMessageResponse:
+    """Persist user message, run zero-choice AIKernel orchestration, and save AI reply."""
+    store = _get_store(request)
+    conv = store.get_conversation(tenant.tenant_id, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    kernel_messages: list[Message] = []
+    if conv.project_id:
+        project = store.get_project(tenant.tenant_id, conv.project_id)
+        if project and project.system_prompt:
+            kernel_messages.append(Message(role=Role.SYSTEM, content=project.system_prompt))
+
+    history = store.get_chat_messages(tenant.tenant_id, conversation_id)
+    for item in history[-20:]:
+        kernel_messages.append(Message(role=Role(item.role), content=item.content))
+    kernel_messages.append(Message(role=Role.USER, content=payload.content))
+
+    kernel_req = KernelRequest(
+        messages=kernel_messages,
+        strategy=payload.strategy,
+        tenant_id=tenant.tenant_id,
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
+    )
+    try:
+        result = await _get_kernel(request).execute(kernel_req)
+    except (ProviderError, RuntimeError) as exc:
+        logger.warning(
+            "Conversation execution failed [request_id=%s]: %s", kernel_req.request_id, exc
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Upstream AI providers are temporarily unavailable.",
+        ) from exc
+
+    user_msg = store.add_chat_message(
+        tenant_id=tenant.tenant_id,
+        conversation_id=conversation_id,
+        role="user",
+        content=payload.content,
+    )
+    assistant_msg = store.add_chat_message(
+        tenant_id=tenant.tenant_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content=result.content,
+        models=",".join(result.contributing_models),
+        task_category=result.decision.task_category.value,
+        execution_mode=result.decision.execution_mode,
+        cost_usd=result.usage.estimated_cost_usd,
+        latency_ms=result.usage.latency_ms,
+    )
+    _log_usage(store, tenant.tenant_id, result)
+    updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
+
+    return SendMessageResponse(
+        conversation=updated_conv,
+        user_message=user_msg,
+        assistant_message=assistant_msg,
+        decision=result.decision,
+        usage=result.usage,
+    )

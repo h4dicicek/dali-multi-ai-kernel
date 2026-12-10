@@ -71,6 +71,7 @@ class RoutingDecision(BaseModel):
 
     task_category: TaskCategory
     strategy: RoutingStrategy
+    execution_mode: str = "single"  # "single", "synthesize", or "critic"
     selected_models: list[str] = Field(min_length=1)
     reason: str
     scores: dict[str, float] = Field(default_factory=dict)

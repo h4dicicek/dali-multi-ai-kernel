@@ -3,830 +3,872 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Orchestration Kernel — Akıllı Çoklu Yapay Zeka</title>
+  <title>AI Orchestration Kernel</title>
   <style>
     :root {
-      --bg: #0b0f19;
-      --panel: #111827;
-      --panel-2: #192234;
-      --border: #25324b;
-      --text: #eef2f9;
-      --muted: #93a4bf;
+      --bg: #0c1017;
+      --sidebar: #10151f;
+      --surface: #151c29;
+      --surface-hover: #1c2536;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #eef2f8;
+      --text-soft: #b8c4d9;
+      --muted: #7c8ca6;
       --accent: #6366f1;
-      --accent-hover: #818cf8;
-      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-hover: #7c7ff5;
+      --accent-soft: rgba(99, 102, 241, 0.14);
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
-      --user-bubble: #312e81;
-      --ai-bubble: #161f32;
+      --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.55;
-      min-height: 100vh;
+      line-height: 1.6;
       display: flex;
-      flex-direction: column;
+      overflow: hidden;
     }
 
-    /* Header */
-    header {
+    /* Sidebar */
+    aside.sidebar {
+      width: 272px;
+      min-width: 272px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 22px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      flex-direction: column;
+      height: 100vh;
+      transition: transform 0.2s ease;
+      z-index: 30;
     }
-    .header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 1rem; }
-    .logo-dot {
+    .sidebar-top {
+      padding: 16px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 0.95rem; letter-spacing: -0.01em; }
+    .brand-icon {
       width: 26px;
       height: 26px;
       border-radius: 8px;
       background: linear-gradient(135deg, #6366f1, #22d3ee);
       display: grid;
       place-items: center;
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       font-weight: 800;
       color: #fff;
     }
-    .nav-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
-    .tab-btn {
+    .new-chat-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .new-chat-btn:hover { background: var(--accent-hover); }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .sec-add {
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 6px 13px;
-      border-radius: 7px;
-      font-size: 0.83rem;
-      font-weight: 600;
+      font-size: 0.95rem;
       cursor: pointer;
-      transition: all 0.15s;
+      padding: 0 4px;
+      border-radius: 5px;
     }
-    .tab-btn:hover { color: var(--text); }
-    .tab-btn.active { background: var(--accent); color: #fff; }
+    .sec-add:hover { color: var(--text); background: var(--surface-hover); }
 
-    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .providers-bar { display: flex; gap: 6px; flex-wrap: wrap; }
-    .provider-pill {
-      display: inline-flex;
+    .nav-list { display: flex; flex-direction: column; gap: 2px; }
+    .nav-item {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.74rem;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      color: var(--text-soft);
+      cursor: pointer;
+      transition: background 0.12s;
+      user-select: none;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
-    .dot.open { background: var(--red); }
-    .dot.half_open { background: var(--amber); }
+    .nav-item:hover { background: var(--surface-hover); color: var(--text); }
+    .nav-item.active { background: var(--accent-soft); color: #fff; font-weight: 600; }
+    .nav-item-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-del {
+      opacity: 0;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.78rem;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .nav-item:hover .nav-del { opacity: 1; }
+    .nav-del:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
+    .empty-nav { padding: 6px 10px; font-size: 0.78rem; color: var(--muted); }
 
-    .lang-toggle {
+    .sidebar-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; }
+    .footer-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-soft);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .footer-btn:hover { background: var(--surface-hover); color: var(--text); }
+
+    .lang-switch {
       display: inline-flex;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 7px;
       overflow: hidden;
     }
     .lang-btn {
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 5px 9px;
-      font-size: 0.76rem;
+      padding: 4px 8px;
+      font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
     }
     .lang-btn.active { background: var(--accent); color: #fff; }
 
-    .icon-btn {
-      background: var(--panel-2);
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-width: 0;
+      position: relative;
+    }
+    .topbar {
+      height: 54px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(12, 16, 23, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .menu-toggle {
+      display: none;
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
+      padding: 5px 9px;
+      border-radius: 7px;
       cursor: pointer;
-      text-decoration: none;
+    }
+    .conv-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .proj-chip {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      white-space: nowrap;
+    }
+    .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-    }
-    .icon-btn:hover { border-color: var(--accent); }
-
-    /* Optional Key Drawer */
-    .key-drawer {
-      display: none;
-      background: var(--panel-2);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 22px;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.82rem;
+      gap: 7px;
+      font-size: 0.76rem;
       color: var(--muted);
-    }
-    .key-drawer.open { display: flex; }
-
-    input[type="text"], input[type="password"], input[type="number"] {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 11px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-    }
-    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
-
-    /* Main Container */
-    .container {
-      width: 100%;
-      max-width: 1320px;
-      margin: 18px auto;
-      padding: 0 20px;
-      flex: 1;
-    }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    /* Chat Layout */
-    .chat-layout {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 18px;
-      align-items: start;
-    }
-    @media (max-width: 980px) { .chat-layout { grid-template-columns: 1fr; } }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .card h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-
-    /* Chat Thread */
-    .chat-card { min-height: 74vh; justify-content: space-between; }
-    .chat-messages {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      overflow-y: auto;
-      max-height: 52vh;
-      padding-right: 4px;
-    }
-    .empty-state {
-      text-align: center;
-      padding: 32px 16px;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 14px;
-    }
-    .empty-state h1 { font-size: 1.35rem; color: var(--text); font-weight: 700; }
-    .empty-state p { max-width: 520px; font-size: 0.9rem; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
-    .chip {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 0.8rem;
-      padding: 7px 13px;
+      padding: 4px 10px;
       border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+    /* Chat Area */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 20px 18px;
+    }
+    .chat-col {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .welcome {
+      margin-top: 8vh;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .welcome h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    .welcome p { max-width: 520px; color: var(--muted); font-size: 0.94rem; }
+    .starter-grid {
+      margin-top: 10px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
+    .starter-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      text-align: left;
       cursor: pointer;
       transition: all 0.15s;
+      color: var(--text);
     }
-    .chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .starter-card:hover { border-color: var(--accent); background: var(--surface-hover); transform: translateY(-1px); }
+    .starter-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 3px; }
+    .starter-sub { font-size: 0.77rem; color: var(--muted); }
 
-    .msg { display: flex; flex-direction: column; gap: 5px; max-width: 88%; }
-    .msg.user { align-self: flex-end; align-items: flex-end; }
-    .msg.ai { align-self: flex-start; align-items: flex-start; }
-    .bubble {
-      padding: 12px 15px;
-      border-radius: 14px;
-      font-size: 0.93rem;
-      word-break: break-word;
-    }
+    /* Messages */
+    .msg { display: flex; flex-direction: column; gap: 6px; }
+    .msg.user { align-items: flex-end; }
     .msg.user .bubble {
-      background: var(--user-bubble);
-      border: 1px solid rgba(129, 140, 248, 0.35);
-      border-bottom-right-radius: 4px;
+      background: #232b42;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px 16px 4px 16px;
+      padding: 11px 16px;
+      max-width: 82%;
+      font-size: 0.94rem;
       white-space: pre-wrap;
     }
+    .msg.ai { align-items: flex-start; }
     .msg.ai .bubble {
-      background: var(--ai-bubble);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 4px;
+      width: 100%;
+      font-size: 0.95rem;
+      color: var(--text);
     }
     .bubble pre {
-      background: #090d16;
+      background: #090d14;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
+      border-radius: 10px;
+      padding: 12px 14px;
       overflow-x: auto;
-      margin: 8px 0;
+      margin: 10px 0;
       font-family: Consolas, "Fira Code", monospace;
-      font-size: 0.83rem;
+      font-size: 0.84rem;
     }
     .bubble code {
       background: rgba(255, 255, 255, 0.08);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: Consolas, monospace;
-      font-size: 0.85em;
+      font-size: 0.86em;
     }
     .bubble pre code { background: transparent; padding: 0; }
-    .bubble p + p { margin-top: 8px; }
-    .bubble ul { padding-left: 18px; margin: 6px 0; }
+    .bubble p + p { margin-top: 9px; }
+    .bubble ul { padding-left: 20px; margin: 7px 0; }
 
-    .msg-meta {
+    /* Subtle AI Transparency Row */
+    .ai-meta {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      font-size: 0.74rem;
+      gap: 10px;
+      font-size: 0.75rem;
       color: var(--muted);
+      margin-top: 4px;
     }
-    .copy-btn {
+    .meta-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .meta-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .xray-drawer {
+      display: none;
+      width: 100%;
+      margin-top: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.79rem;
+      color: var(--text-soft);
+    }
+    .xray-drawer.open { display: block; }
+    .score-row { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; }
+    .score-head { display: flex; justify-content: space-between; font-size: 0.75rem; }
+    .bar-bg { height: 5px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+    /* Bottom Composer (Clean, Zero-Choice!) */
+    .composer-wrap {
+      padding: 12px 20px 20px;
+      background: linear-gradient(to top, var(--bg) 75%, transparent);
+    }
+    .composer-box {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 10px 12px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      transition: border-color 0.15s;
+    }
+    .composer-box:focus-within { border-color: var(--accent); }
+    .composer-box textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      resize: none;
+      min-height: 28px;
+      max-height: 160px;
+      outline: none;
+    }
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .auto-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .composer-actions { display: flex; align-items: center; gap: 8px; }
+    .gear-btn {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      cursor: pointer;
-    }
-    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
-
-    /* Composer */
-    .composer {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      border-top: 1px solid var(--border);
-      padding-top: 12px;
-    }
-    .strategies { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; }
-    .strat-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 7px 10px;
-      border-radius: 9px;
-      font-size: 0.78rem;
-      cursor: pointer;
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      transition: all 0.15s;
-    }
-    .strat-btn strong { color: var(--text); font-size: 0.8rem; }
-    .strat-btn span { font-size: 0.7rem; color: var(--muted); }
-    .strat-btn:hover { border-color: var(--accent); }
-    .strat-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-
-    .input-row { display: flex; gap: 10px; align-items: flex-end; }
-    textarea {
-      flex: 1;
-      min-height: 54px;
-      max-height: 180px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      color: var(--text);
-      padding: 12px 14px;
-      font-family: inherit;
-      font-size: 0.94rem;
-      resize: vertical;
-    }
-    .composer-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .stream-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
+      border-radius: 8px;
+      padding: 6px 9px;
       font-size: 0.8rem;
-      color: var(--muted);
       cursor: pointer;
-      user-select: none;
     }
-    .btn {
+    .gear-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .send-btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 10px 18px;
       border-radius: 9px;
+      padding: 7px 16px;
+      font-size: 0.84rem;
       font-weight: 600;
-      font-size: 0.86rem;
       cursor: pointer;
-      transition: background 0.15s;
     }
-    .btn:hover { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-secondary {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 7px 12px;
+    .send-btn:hover { background: var(--accent-hover); }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Optional Power-User Popover (Hidden by default!) */
+    .adv-popover {
+      display: none;
+      position: absolute;
+      bottom: 62px;
+      right: 12px;
+      background: var(--sidebar);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px;
+      width: 240px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 25;
+      flex-direction: column;
+      gap: 8px;
       font-size: 0.8rem;
     }
-    .btn-secondary:hover { border-color: var(--accent); background: var(--panel-2); }
+    .adv-popover.open { display: flex; }
+    .adv-popover label { color: var(--muted); font-size: 0.74rem; }
+    .adv-popover select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 0.82rem;
+    }
+    .error-banner {
+      max-width: 780px;
+      margin: 0 auto 8px;
+      color: #fca5a5;
+      font-size: 0.82rem;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--sidebar);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { font-size: 1rem; font-weight: 700; }
+    .close-btn { background: transparent; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+    .close-btn:hover { color: var(--text); }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.76rem; color: var(--muted); }
+    .field input, .field textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 0.86rem;
+    }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 640px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
     .btn-danger {
       background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.45);
+      border: 1px solid rgba(239, 68, 68, 0.4);
       color: #fca5a5;
-      padding: 5px 10px;
-      font-size: 0.76rem;
-    }
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
-
-    /* Side Inspector */
-    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; }
-    .meta-tag {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      padding: 3px 8px;
+      padding: 4px 9px;
       border-radius: 6px;
-      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
     }
-    .meta-tag strong { color: var(--text); }
-    .tag-green { color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
-    .tag-red { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
-    .tag-amber { color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
-
-    .score-list { display: flex; flex-direction: column; gap: 8px; }
-    .score-item { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; }
-    .score-head { display: flex; justify-content: space-between; color: var(--text); }
-    .bar-bg {
-      height: 6px;
-      background: var(--bg);
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
-
-    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .stat-label { font-size: 0.72rem; color: var(--muted); }
-    .stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
-    .reason-text { font-size: 0.8rem; color: var(--muted); }
-    .error-text { color: #fca5a5; font-size: 0.83rem; }
-
-    /* Tables & Forms */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
-    tr:hover td { background: rgba(255, 255, 255, 0.02); }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.75rem; color: var(--muted); }
-    .key-banner {
+    .key-alert {
       display: none;
       background: rgba(34, 197, 94, 0.12);
       border: 1px solid rgba(34, 197, 94, 0.4);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 0.85rem;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
       color: #bbf7d0;
       word-break: break-all;
     }
-    .key-banner code {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 4px 8px;
-      background: var(--bg);
-      border-radius: 6px;
-      color: #fff;
-      font-family: Consolas, monospace;
+
+    @media (max-width: 820px) {
+      aside.sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      aside.sidebar.open { transform: translateX(0); }
+      .menu-toggle { display: inline-flex; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-left">
-      <div class="brand">
-        <div class="logo-dot">AI</div>
-        <span>AI Orchestration Kernel</span>
+  <!-- LEFT SIDEBAR: PROJECTS & CONVERSATION HISTORY -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-icon">AI</div>
+          <span>AI Kernel</span>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn active" data-lang="tr">TR</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
       </div>
-      <nav class="nav-tabs">
-        <button class="tab-btn active" data-tab="playground" data-i18n="tabChat">Sohbet</button>
-        <button class="tab-btn" data-tab="history" data-i18n="tabHistory">Geçmiş</button>
-        <button class="tab-btn" data-tab="admin" data-i18n="tabAdmin">Yönetici</button>
-      </nav>
+      <button class="new-chat-btn" id="newChatBtn">+ <span data-i18n="newChat">Yeni Sohbet</span></button>
     </div>
-    <div class="header-right">
-      <div class="providers-bar" id="providersBar"></div>
-      <button class="icon-btn" id="toggleKeyBtn" data-i18n="btnApiKey">🔑 API Anahtarı</button>
-      <div class="lang-toggle">
-        <button class="lang-btn active" data-lang="tr">TR</button>
-        <button class="lang-btn" data-lang="en">EN</button>
-      </div>
-      <a class="icon-btn" href="/docs" target="_blank">API Docs</a>
-    </div>
-  </header>
 
-  <div class="key-drawer" id="keyDrawer">
-    <span data-i18n="bearerHint">SaaS doğrulaması açıksa Bearer anahtarını buraya gir:</span>
-    <input id="apiKeyInput" type="password" style="width:260px;" placeholder="ak_live_..." />
+    <div class="sidebar-scroll">
+      <div>
+        <div class="sec-head">
+          <span data-i18n="projects">Projeler</span>
+          <button class="sec-add" id="openNewProjectBtn" title="Yeni Proje">+</button>
+        </div>
+        <div class="nav-list" id="projectsList"></div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span data-i18n="conversations">Geçmiş Sohbetler</span>
+        </div>
+        <div class="nav-list" id="conversationsList"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="footer-btn" id="openUsageBtn">📊 <span data-i18n="usageMenu">Kullanım & Maliyet</span></button>
+      <button class="footer-btn" id="openAdminBtn">🛡️ <span data-i18n="adminMenu">Yönetici Anahtarları</span></button>
+      <button class="footer-btn" id="openKeyBtn">🔑 <span data-i18n="keyMenu">API Anahtarı</span></button>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menuToggleBtn">☰</button>
+        <span class="conv-title" id="activeTitle" data-i18n="newChat">Yeni Sohbet</span>
+        <span class="proj-chip" id="activeProjectChip" style="display:none;"></span>
+      </div>
+      <div class="status-pill" id="providersStatus" title="">
+        <span class="dot"></span>
+        <span id="providersStatusText">...</span>
+      </div>
+    </header>
+
+    <main class="chat-scroll" id="chatScroll">
+      <div class="chat-col" id="chatCol"></div>
+    </main>
+
+    <div class="composer-wrap">
+      <div class="error-banner" id="errorBanner"></div>
+      <div class="composer-box">
+        <div class="adv-popover" id="advPopover">
+          <label for="strategySelect" data-i18n="advModeLabel">Yönlendirme Modu (Gelişmiş)</label>
+          <select id="strategySelect">
+            <option value="auto" data-i18n="optAuto">Otomatik (Önerilen)</option>
+            <option value="quality" data-i18n="optQuality">En Yüksek Kalite</option>
+            <option value="fast" data-i18n="optFast">En Hızlı</option>
+            <option value="economy" data-i18n="optEconomy">En Ekonomik</option>
+            <option value="synthesize" data-i18n="optSynth">Çoklu Sentez</option>
+            <option value="critic" data-i18n="optCritic">Denetimli (Critic)</option>
+          </select>
+        </div>
+
+        <textarea id="promptInput" rows="1" data-i18n-placeholder="placeholder" placeholder="Ne sormak istersin? Sistem en uygun yapay zekayı otomatik seçer..."></textarea>
+        <div class="composer-bar">
+          <span class="auto-hint" id="modeHint">✨ <span data-i18n="autoActive">Tam Otomatik Seçim aktif</span></span>
+          <div class="composer-actions">
+            <button class="gear-btn" id="gearBtn" title="Gelişmiş ayarlar">⚙️</button>
+            <button class="send-btn" id="sendBtn" data-i18n="send">Gönder</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="container">
-    <!-- TAB 1: CHAT PLAYGROUND -->
-    <div id="tab-playground" class="tab-panel active">
-      <div class="chat-layout">
-        <section class="card chat-card">
-          <div class="card-header">
-            <h2 data-i18n="chatTitle">Akıllı Çoklu Yapay Zeka Sohbeti</h2>
-            <button class="btn btn-secondary" id="newChatBtn" data-i18n="btnNewChat">+ Yeni Sohbet</button>
-          </div>
+  <!-- MODAL: NEW PROJECT -->
+  <div class="modal-backdrop" id="projectModal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 data-i18n="createProjectTitle">Yeni Proje Oluştur</h3>
+        <button class="close-btn" data-close="projectModal">×</button>
+      </div>
+      <div class="field">
+        <label for="projNameInput" data-i18n="projName">Proje Adı</label>
+        <input id="projNameInput" type="text" placeholder="Örn: SaaS Backend" />
+      </div>
+      <div class="field">
+        <label for="projDescInput" data-i18n="projDesc">Kısa Açıklama (opsiyonel)</label>
+        <input id="projDescInput" type="text" />
+      </div>
+      <div class="field">
+        <label for="projSysInput" data-i18n="projSys">Proje Talimatı / Sistem Prompt'u (opsiyonel)</label>
+        <textarea id="projSysInput" rows="3" placeholder="Bu projedeki tüm sohbetlerde geçerli olacak kurallar..."></textarea>
+      </div>
+      <div id="projectModalErr" class="error-banner" style="margin:0;"></div>
+      <button class="send-btn" id="saveProjectBtn" data-i18n="save">Oluştur</button>
+    </div>
+  </div>
 
-          <div class="chat-messages" id="chatMessages"></div>
-
-          <div class="composer">
-            <div class="strategies" id="strategyGroup">
-              <button class="strat-btn active" data-strategy="auto">
-                <strong data-i18n="stratAuto">⚡ Otomatik</strong>
-                <span data-i18n="stratAutoDesc">En dengeli model</span>
-              </button>
-              <button class="strat-btn" data-strategy="quality">
-                <strong data-i18n="stratQuality">🏆 En Yüksek Kalite</strong>
-                <span data-i18n="stratQualityDesc">En güçlü cevap</span>
-              </button>
-              <button class="strat-btn" data-strategy="fast">
-                <strong data-i18n="stratFast">🚀 Hızlı</strong>
-                <span data-i18n="stratFastDesc">Anında yanıt</span>
-              </button>
-              <button class="strat-btn" data-strategy="economy">
-                <strong data-i18n="stratEconomy">💰 Ekonomik</strong>
-                <span data-i18n="stratEconomyDesc">En düşük maliyet</span>
-              </button>
-              <button class="strat-btn" data-strategy="synthesize">
-                <strong data-i18n="stratSynth">🧠 Çoklu Sentez</strong>
-                <span data-i18n="stratSynthDesc">Birden fazla AI</span>
-              </button>
-              <button class="strat-btn" data-strategy="critic">
-                <strong data-i18n="stratCritic">🔍 Denetimli</strong>
-                <span data-i18n="stratCriticDesc">Üret + Doğrula</span>
-              </button>
-            </div>
-
-            <div id="errorBox" class="error-text"></div>
-
-            <div class="input-row">
-              <textarea id="promptInput" rows="2" data-i18n-placeholder="promptPlaceholder" placeholder="Sorunu yaz... (Göndermek için Enter, alt satır için Shift+Enter)"></textarea>
-              <button class="btn" id="sendBtn" data-i18n="btnSend">Gönder</button>
-            </div>
-
-            <div class="composer-footer">
-              <label class="stream-toggle">
-                <input type="checkbox" id="streamCheckbox" />
-                <span data-i18n="streamLabel">Canlı akış modu (SSE Streaming)</span>
-              </label>
-              <span class="reason-text" id="activeProvidersHint"></span>
-            </div>
-          </div>
-        </section>
-
-        <!-- RIGHT SIDEBAR: ROUTING X-RAY + USAGE -->
-        <div style="display:flex; flex-direction:column; gap:18px;">
-          <section class="card">
-            <h2 data-i18n="xrayTitle">Nasıl Seçildi? (Karar Raporu)</h2>
-            <div class="meta-row" id="decisionBadges">
-              <span class="meta-tag" data-i18n="waitingCategory">kategori: —</span>
-              <span class="meta-tag" data-i18n="waitingFallback">yedek: —</span>
-            </div>
-            <p class="reason-text" id="decisionReason" data-i18n="xrayEmpty">Bir mesaj gönderdiğinde sistemin hangi modeli neden seçtiğini burada göreceksin.</p>
-            <div class="score-list" id="scoreList"></div>
-          </section>
-
-          <section class="card">
-            <h2 data-i18n="usageTitle">Kullanım Özeti</h2>
-            <div class="stats-grid">
-              <div class="stat">
-                <div class="stat-label" data-i18n="statRequests">Toplam İstek</div>
-                <div class="stat-val" id="statReqs">0</div>
-              </div>
-              <div class="stat">
-                <div class="stat-label" data-i18n="statTokens">Toplam Token</div>
-                <div class="stat-val" id="statTokens">0</div>
-              </div>
-              <div class="stat">
-                <div class="stat-label" data-i18n="statCost">Tahmini Maliyet</div>
-                <div class="stat-val" id="statCost">$0.0000</div>
-              </div>
-              <div class="stat">
-                <div class="stat-label" data-i18n="statLatency">Ort. Süre</div>
-                <div class="stat-val" id="statLatency">0 ms</div>
-              </div>
-            </div>
-          </section>
-        </div>
+  <!-- MODAL: USAGE & HISTORY -->
+  <div class="modal-backdrop" id="usageModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 data-i18n="usageMenu">Kullanım & Maliyet</h3>
+        <button class="close-btn" data-close="usageModal">×</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-label" data-i18n="statReqs">Toplam İstek</div><div class="stat-val" id="statReqs">0</div></div>
+        <div class="stat-box"><div class="stat-label" data-i18n="statTokens">Toplam Token</div><div class="stat-val" id="statTokens">0</div></div>
+        <div class="stat-box"><div class="stat-label" data-i18n="statCost">Maliyet (USD)</div><div class="stat-val" id="statCost">$0.0000</div></div>
+        <div class="stat-box"><div class="stat-label" data-i18n="statLat">Ort. Süre</div><div class="stat-val" id="statLat">0 ms</div></div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="colTime">Zaman</th>
+              <th data-i18n="colCat">Kategori</th>
+              <th data-i18n="colModels">Modeller</th>
+              <th data-i18n="colCost">Maliyet</th>
+              <th data-i18n="colLat">Süre</th>
+            </tr>
+          </thead>
+          <tbody id="usageHistoryBody"></tbody>
+        </table>
       </div>
     </div>
+  </div>
 
-    <!-- TAB 2: USAGE HISTORY -->
-    <div id="tab-history" class="tab-panel">
-      <section class="card">
-        <div class="card-header">
-          <h2 data-i18n="historyTitle">Son İstek Geçmişi</h2>
-          <button class="btn btn-secondary" id="refreshHistoryBtn" data-i18n="btnRefresh">Yenile</button>
-        </div>
-        <div id="historyError" class="error-text"></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th data-i18n="colTime">Zaman (UTC)</th>
-                <th data-i18n="colCategory">Kategori</th>
-                <th data-i18n="colStrategy">Strateji</th>
-                <th data-i18n="colModels">Modeller</th>
-                <th data-i18n="colTokens">Token (Giriş / Çıkış)</th>
-                <th data-i18n="colCost">Maliyet (USD)</th>
-                <th data-i18n="colLatency">Süre</th>
-                <th data-i18n="colFallback">Yedek</th>
-              </tr>
-            </thead>
-            <tbody id="historyBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- TAB 3: ADMIN KEYS -->
-    <div id="tab-admin" class="tab-panel">
-      <div style="display:flex; flex-direction:column; gap:18px;">
-        <section class="card">
-          <div class="card-header">
-            <h2 data-i18n="adminAuthTitle">Yönetici Girişi</h2>
-            <button class="btn btn-secondary" id="loadKeysBtn" data-i18n="btnLoadKeys">Anahtarları Listele</button>
-          </div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="adminKeyInput" data-i18n="adminKeyLabel">X-Admin-Key (.env dosyasındaki ADMIN_API_KEY)</label>
-              <input id="adminKeyInput" type="password" placeholder="ADMIN_API_KEY" />
-            </div>
-          </div>
-          <div id="adminError" class="error-text"></div>
-        </section>
-
-        <section class="card">
-          <h2 data-i18n="issueKeyTitle">Yeni Kullanıcı (Tenant) API Anahtarı Oluştur</h2>
-          <div class="form-grid">
-            <div class="field">
-              <label for="newTenantId" data-i18n="lblTenantId">Kullanıcı / Tenant ID</label>
-              <input id="newTenantId" type="text" placeholder="ornek-sirket" />
-            </div>
-            <div class="field">
-              <label for="newKeyName" data-i18n="lblKeyName">Anahtar Adı</label>
-              <input id="newKeyName" type="text" value="default" />
-            </div>
-            <div class="field">
-              <label for="newRateLimit" data-i18n="lblRateLimit">Hız Limiti (istek / dk)</label>
-              <input id="newRateLimit" type="number" value="60" min="1" />
-            </div>
-            <div class="field">
-              <label for="newBudget" data-i18n="lblBudget">Aylık Bütçe Limiti USD (opsiyonel)</label>
-              <input id="newBudget" type="number" step="0.01" min="0.01" placeholder="Limitsiz" />
-            </div>
-            <div class="field">
-              <button class="btn" id="createKeyBtn" data-i18n="btnCreateKey">Anahtar Oluştur</button>
-            </div>
-          </div>
-          <div id="newKeyBanner" class="key-banner"></div>
-        </section>
-
-        <section class="card">
-          <h2 data-i18n="issuedKeysTitle">Oluşturulan API Anahtarları</h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i18n="colKeyId">Key ID</th>
-                  <th data-i18n="colTenant">Tenant</th>
-                  <th data-i18n="colName">Ad</th>
-                  <th data-i18n="colRate">Hız Limiti</th>
-                  <th data-i18n="colBudget">Bütçe</th>
-                  <th data-i18n="colStatus">Durum</th>
-                  <th data-i18n="colAction">İşlem</th>
-                </tr>
-              </thead>
-              <tbody id="keysBody"></tbody>
-            </table>
-          </div>
-        </section>
+  <!-- MODAL: ADMIN KEYS -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 data-i18n="adminMenu">Yönetici Anahtarları</h3>
+        <button class="close-btn" data-close="adminModal">×</button>
       </div>
+      <div class="field">
+        <label for="adminKeyInput">X-Admin-Key</label>
+        <div style="display:flex; gap:8px;">
+          <input id="adminKeyInput" type="password" style="flex:1;" placeholder="ADMIN_API_KEY" />
+          <button class="send-btn" id="loadKeysBtn" data-i18n="load">Listele</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px;">
+        <div class="field"><label>Tenant ID</label><input id="newTenantId" type="text" placeholder="acme" /></div>
+        <div class="field"><label data-i18n="keyName">Ad</label><input id="newKeyName" type="text" value="default" /></div>
+        <div class="field"><label>Req/dk</label><input id="newRateLimit" type="number" value="60" min="1" /></div>
+        <div class="field"><label>Bütçe ($)</label><input id="newBudget" type="number" step="0.01" min="0.01" placeholder="∞" /></div>
+      </div>
+      <button class="send-btn" id="createKeyBtn" data-i18n="createKey">Yeni Anahtar Oluştur</button>
+      <div id="adminErr" class="error-banner" style="margin:0;"></div>
+      <div id="newKeyAlert" class="key-alert"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Tenant</th><th data-i18n="keyName">Ad</th><th>Limit</th><th>Durum</th><th></th></tr>
+          </thead>
+          <tbody id="keysBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BEARER API KEY -->
+  <div class="modal-backdrop" id="keyModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3 data-i18n="keyMenu">API Anahtarı</h3>
+        <button class="close-btn" data-close="keyModal">×</button>
+      </div>
+      <div class="field">
+        <label for="apiKeyInput" data-i18n="bearerHint">SaaS kimlik doğrulaması açıksa Bearer anahtarını gir:</label>
+        <input id="apiKeyInput" type="password" placeholder="ak_live_..." />
+      </div>
+      <button class="send-btn" data-close="keyModal" data-i18n="done">Tamam</button>
     </div>
   </div>
 
   <script>
     const I18N = {
       tr: {
-        tabChat: "Sohbet",
-        tabHistory: "Geçmiş",
-        tabAdmin: "Yönetici",
-        btnApiKey: "🔑 API Anahtarı",
-        bearerHint: "SaaS doğrulaması açıksa Bearer anahtarını buraya gir:",
-        chatTitle: "Akıllı Çoklu Yapay Zeka Sohbeti",
-        btnNewChat: "+ Yeni Sohbet",
-        welcomeTitle: "Hangi yapay zekayı seçeceğini düşünme.",
-        welcomeDesc: "Sorunu yaz; sistem görevi analiz edip en uygun modeli seçsin, gerekirse birden fazla yapay zekayı birleştirip sana en iyi cevabı sunsun.",
-        promptPlaceholder: "Sorunu yaz... (Göndermek için Enter, alt satır için Shift+Enter)",
-        btnSend: "Gönder",
-        btnSending: "Yanıtlanıyor...",
-        streamLabel: "Canlı akış modu (SSE Streaming)",
-        stratAuto: "⚡ Otomatik",
-        stratAutoDesc: "En dengeli model",
-        stratQuality: "🏆 En Yüksek Kalite",
-        stratQualityDesc: "En güçlü cevap",
-        stratFast: "🚀 Hızlı",
-        stratFastDesc: "Anında yanıt",
-        stratEconomy: "💰 Ekonomik",
-        stratEconomyDesc: "En düşük maliyet",
-        stratSynth: "🧠 Çoklu Sentez",
-        stratSynthDesc: "Birden fazla AI",
-        stratCritic: "🔍 Denetimli",
-        stratCriticDesc: "Üret + Doğrula",
-        xrayTitle: "Nasıl Seçildi? (Karar Raporu)",
-        xrayEmpty: "Bir mesaj gönderdiğinde sistemin hangi modeli neden seçtiğini burada göreceksin.",
-        waitingCategory: "kategori: —",
-        waitingFallback: "yedek: —",
-        usageTitle: "Kullanım Özeti",
-        statRequests: "Toplam İstek",
+        newChat: "Yeni Sohbet",
+        projects: "Projeler",
+        allChats: "Tüm Sohbetler",
+        conversations: "Geçmiş Sohbetler",
+        usageMenu: "Kullanım & Maliyet",
+        adminMenu: "Yönetici Anahtarları",
+        keyMenu: "API Anahtarı",
+        placeholder: "Ne sormak istersin? Sistem en uygun yapay zekayı otomatik seçer...",
+        autoActive: "Tam Otomatik Seçim aktif",
+        manualMode: "Manuel mod:",
+        send: "Gönder",
+        sending: "Yanıtlanıyor...",
+        advModeLabel: "Yönlendirme Modu (Gelişmiş)",
+        optAuto: "Otomatik (Önerilen)",
+        optQuality: "En Yüksek Kalite",
+        optFast: "En Hızlı",
+        optEconomy: "En Ekonomik",
+        optSynth: "Çoklu Sentez",
+        optCritic: "Denetimli (Critic)",
+        welcomeTitle: "Sadece sorunu sor, gerisini çekirdeğe bırak.",
+        welcomeDesc: "Hangi yapay zekayı seçeceğini düşünmene gerek yok. Sistem sorunun zorluğuna göre en doğru modeli seçer, gerekirse birden fazla yapay zekayı sentezler.",
+        createProjectTitle: "Yeni Proje Oluştur",
+        projName: "Proje Adı",
+        projDesc: "Kısa Açıklama (opsiyonel)",
+        projSys: "Proje Talimatı / Sistem Prompt'u (opsiyonel)",
+        save: "Oluştur",
+        statReqs: "Toplam İstek",
         statTokens: "Toplam Token",
-        statCost: "Tahmini Maliyet",
-        statLatency: "Ort. Süre",
-        historyTitle: "Son İstek Geçmişi",
-        btnRefresh: "Yenile",
-        colTime: "Zaman (UTC)",
-        colCategory: "Kategori",
-        colStrategy: "Strateji",
+        statCost: "Maliyet (USD)",
+        statLat: "Ort. Süre",
+        colTime: "Zaman",
+        colCat: "Kategori",
         colModels: "Modeller",
-        colTokens: "Token (Giriş / Çıkış)",
-        colCost: "Maliyet (USD)",
-        colLatency: "Süre",
-        colFallback: "Yedek",
-        noHistory: "Henüz kayıtlı istek yok.",
-        adminAuthTitle: "Yönetici Girişi",
-        btnLoadKeys: "Anahtarları Listele",
-        adminKeyLabel: "X-Admin-Key (.env dosyasındaki ADMIN_API_KEY)",
-        issueKeyTitle: "Yeni Kullanıcı (Tenant) API Anahtarı Oluştur",
-        lblTenantId: "Kullanıcı / Tenant ID",
-        lblKeyName: "Anahtar Adı",
-        lblRateLimit: "Hız Limiti (istek / dk)",
-        lblBudget: "Aylık Bütçe Limiti USD (opsiyonel)",
-        btnCreateKey: "Anahtar Oluştur",
-        issuedKeysTitle: "Oluşturulan API Anahtarları",
-        colKeyId: "Key ID",
-        colTenant: "Tenant",
-        colName: "Ad",
-        colRate: "Hız Limiti",
-        colBudget: "Bütçe",
-        colStatus: "Durum",
-        colAction: "İşlem",
-        keysPrompt: "X-Admin-Key girip 'Anahtarları Listele' butonuna bas.",
-        noKeys: "Henüz API anahtarı oluşturulmadı.",
-        active: "aktif",
-        revoked: "iptal",
-        revoke: "İptal Et",
-        yes: "evet",
-        no: "hayır",
+        colCost: "Maliyet",
+        colLat: "Süre",
+        load: "Listele",
+        keyName: "Ad",
+        createKey: "Yeni Anahtar Oluştur",
+        bearerHint: "SaaS kimlik doğrulaması açıksa Bearer anahtarını gir:",
+        done: "Tamam",
+        noConvs: "Henüz sohbet yok.",
+        details: "Detaylar ▾",
         copy: "Kopyala",
         copied: "Kopyalandı ✓",
-        thinking: "Düşünüyor...",
-        keyCreated: "Anahtar oluşturuldu! Hemen kopyala (sadece 1 kez gösterilir):",
-        errEmptyPrompt: "Lütfen bir mesaj yaz.",
-        errTenantRequired: "Tenant ID zorunludur.",
-        activeProviders: "Aktif sağlayıcılar:",
-        examples: [
-          { label: "💻 Python Kod & Hata Ayıklama", text: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Örnek kodla anlat." },
-          { label: "🏗️ Mimari Karşılaştırma", text: "Yeni bir SaaS projesi için monolitik mimari mi yoksa mikroservis mi seçmeliyim? Artı ve eksilerini özetle." },
-          { label: "⚡ Hızlı Bilgi", text: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
-          { label: "📐 Matematik & Mantık", text: "Bir sunucuda saniyede 250 istek geliyor ve ortalama yanıt süresi 40ms. Eşzamanlı bağlantı sayısını Little Yasası ile hesapla." },
+        thinking: "En uygun yapay zeka seçiliyor...",
+        providersActive: "sağlayıcı aktif",
+        modeSingle: "Tekli Optimal",
+        modeSynth: "Çoklu Sentez",
+        modeCritic: "Denetimli (Critic)",
+        starters: [
+          { t: "💻 Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
+          { t: "🏗️ Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
+          { t: "⚡ Hızlı Soru", s: "Anında kısa ve net yanıt", p: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
+          { t: "📐 Mantık & Hesap", s: "Adım adım doğrulamalı çözüm", p: "Bir API saniyede 250 istek alıyor ve ortalama gecikme 40ms. Little Yasası ile ortalama eşzamanlı bağlantı sayısını hesapla." },
         ],
       },
       en: {
-        tabChat: "Chat",
-        tabHistory: "History",
-        tabAdmin: "Admin",
-        btnApiKey: "🔑 API Key",
-        bearerHint: "If SaaS auth is enabled, enter your Bearer API key here:",
-        chatTitle: "Smart Multi-AI Chat",
-        btnNewChat: "+ New Chat",
-        welcomeTitle: "Don't guess which AI to use.",
-        welcomeDesc: "Ask anything — the kernel classifies your task, routes to the best model, or synthesizes multiple AI providers automatically.",
-        promptPlaceholder: "Ask anything... (Enter to send, Shift+Enter for new line)",
-        btnSend: "Send",
-        btnSending: "Thinking...",
-        streamLabel: "Live streaming mode (SSE)",
-        stratAuto: "⚡ Auto",
-        stratAutoDesc: "Balanced pick",
-        stratQuality: "🏆 Quality",
-        stratQualityDesc: "Strongest answer",
-        stratFast: "🚀 Fast",
-        stratFastDesc: "Lowest latency",
-        stratEconomy: "💰 Economy",
-        stratEconomyDesc: "Lowest cost",
-        stratSynth: "🧠 Synthesize",
-        stratSynthDesc: "Multi-AI merge",
-        stratCritic: "🔍 Critic",
-        stratCriticDesc: "Draft + Review",
-        xrayTitle: "Routing Decision X-Ray",
-        xrayEmpty: "Send a message to see how the kernel scored and picked the best model(s).",
-        waitingCategory: "category: —",
-        waitingFallback: "fallback: —",
-        usageTitle: "Usage Summary",
-        statRequests: "Total Requests",
+        newChat: "New Chat",
+        projects: "Projects",
+        allChats: "All Chats",
+        conversations: "Recent Chats",
+        usageMenu: "Usage & Cost",
+        adminMenu: "Admin Keys",
+        keyMenu: "API Key",
+        placeholder: "Ask anything — the kernel automatically picks the optimal AI...",
+        autoActive: "Full Auto-Routing active",
+        manualMode: "Manual mode:",
+        send: "Send",
+        sending: "Thinking...",
+        advModeLabel: "Routing Mode (Advanced)",
+        optAuto: "Auto (Recommended)",
+        optQuality: "Highest Quality",
+        optFast: "Fastest",
+        optEconomy: "Lowest Cost",
+        optSynth: "Multi-AI Synthesis",
+        optCritic: "Critic-Refiner",
+        welcomeTitle: "Just ask. Let the kernel choose the best AI.",
+        welcomeDesc: "No model picker clutter. The kernel analyzes task complexity, routes to the optimal model, or synthesizes multiple providers automatically.",
+        createProjectTitle: "Create New Project",
+        projName: "Project Name",
+        projDesc: "Short Description (optional)",
+        projSys: "Project Instructions / System Prompt (optional)",
+        save: "Create",
+        statReqs: "Total Requests",
         statTokens: "Total Tokens",
-        statCost: "Est. Cost",
-        statLatency: "Avg Latency",
-        historyTitle: "Recent Execution History",
-        btnRefresh: "Refresh",
-        colTime: "Time (UTC)",
-        colCategory: "Category",
-        colStrategy: "Strategy",
+        statCost: "Cost (USD)",
+        statLat: "Avg Latency",
+        colTime: "Time",
+        colCat: "Category",
         colModels: "Models",
-        colTokens: "Tokens (In / Out)",
-        colCost: "Cost (USD)",
-        colLatency: "Latency",
-        colFallback: "Fallback",
-        noHistory: "No requests recorded yet.",
-        adminAuthTitle: "Admin Authentication",
-        btnLoadKeys: "Load Keys",
-        adminKeyLabel: "X-Admin-Key (matches ADMIN_API_KEY in .env)",
-        issueKeyTitle: "Issue New Tenant API Key",
-        lblTenantId: "Tenant ID",
-        lblKeyName: "Key Name",
-        lblRateLimit: "Rate Limit (req / min)",
-        lblBudget: "Monthly Budget USD (optional)",
-        btnCreateKey: "Create API Key",
-        issuedKeysTitle: "Issued API Keys",
-        colKeyId: "Key ID",
-        colTenant: "Tenant",
-        colName: "Name",
-        colRate: "Rate Limit",
-        colBudget: "Budget",
-        colStatus: "Status",
-        colAction: "Action",
-        keysPrompt: "Enter X-Admin-Key and click 'Load Keys'.",
-        noKeys: "No API keys issued yet.",
-        active: "active",
-        revoked: "revoked",
-        revoke: "Revoke",
-        yes: "yes",
-        no: "no",
+        colCost: "Cost",
+        colLat: "Latency",
+        load: "Load",
+        keyName: "Name",
+        createKey: "Create API Key",
+        bearerHint: "If SaaS auth is enabled, enter your Bearer API key:",
+        done: "Done",
+        noConvs: "No conversations yet.",
+        details: "Details ▾",
         copy: "Copy",
         copied: "Copied ✓",
-        thinking: "Thinking...",
-        keyCreated: "Key created! Copy now (shown only once):",
-        errEmptyPrompt: "Please enter a message.",
-        errTenantRequired: "Tenant ID is required.",
-        activeProviders: "Active providers:",
-        examples: [
-          { label: "💻 Python & FastAPI", text: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
-          { label: "🏗️ SaaS Architecture", text: "Compare modular monolith vs microservices for an early-stage SaaS product." },
-          { label: "⚡ Fast QA", text: "What are the 3 main differences between TCP and UDP?" },
-          { label: "📐 Math & Logic", text: "A server handles 250 requests/sec with 40ms average latency. Use Little's Law to find average concurrency." },
+        thinking: "Selecting optimal AI...",
+        providersActive: "providers active",
+        modeSingle: "Single Optimal",
+        modeSynth: "Multi-AI Synthesis",
+        modeCritic: "Critic-Refiner",
+        starters: [
+          { t: "💻 Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
+          { t: "🏗️ Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
+          { t: "⚡ Fast Question", s: "Instant concise answer", p: "What are the 3 main differences between TCP and UDP?" },
+          { t: "📐 Math & Logic", s: "Verified step-by-step reasoning", p: "An API handles 250 requests/sec at 40ms average latency. Use Little's Law to find average concurrency." },
         ],
       },
     };
 
     let lang = localStorage.getItem("ai_kernel_lang") || "tr";
-    let selectedStrategy = "auto";
-    let conversation = []; // [{ role: "user"|"assistant", content: "..." }]
-    let activeProviderNames = [];
+    let projects = [];
+    let conversations = [];
+    let activeProjectId = null; // null = All Chats
+    let activeConversationId = null;
+    let activeMessages = [];
 
-    function t(key) {
-      return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
-    }
+    function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -838,12 +880,12 @@
     }
 
     function renderMarkdown(text) {
-      const codeBlocks = [];
+      const blocks = [];
       let safe = escapeHtml(text || "");
-      safe = safe.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _lang, code) => {
-        const idx = codeBlocks.length;
-        codeBlocks.push(`<pre><code>${code}</code></pre>`);
-        return `@@CODEBLOCK_${idx}@@`;
+      safe = safe.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) => {
+        const i = blocks.length;
+        blocks.push(`<pre><code>${code}</code></pre>`);
+        return `@@BLK_${i}@@`;
       });
       safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
       safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
@@ -852,12 +894,27 @@
       safe = safe.replace(/<\/ul>\s*<ul>/g, "");
       safe = safe
         .split(/\n{2,}/)
-        .map((p) => (p.startsWith("<ul>") || p.startsWith("@@CODEBLOCK_") ? p : `<p>${p.replace(/\n/g, "<br />")}</p>`))
+        .map((p) => (p.startsWith("<ul>") || p.startsWith("@@BLK_") ? p : `<p>${p.replace(/\n/g, "<br />")}</p>`))
         .join("");
-      codeBlocks.forEach((html, idx) => {
-        safe = safe.replace(`@@CODEBLOCK_${idx}@@`, html);
-      });
+      blocks.forEach((html, i) => { safe = safe.replace(`@@BLK_${i}@@`, html); });
       return safe;
+    }
+
+    function authHeaders() {
+      const h = { "Content-Type": "application/json" };
+      const k = document.getElementById("apiKeyInput").value.trim();
+      if (k) h["Authorization"] = `Bearer ${k}`;
+      return h;
+    }
+
+    function adminHeaders() {
+      return { "Content-Type": "application/json", "X-Admin-Key": document.getElementById("adminKeyInput").value.trim() };
+    }
+
+    function modeLabel(mode) {
+      if (mode === "synthesize") return t("modeSynth");
+      if (mode === "critic") return t("modeCritic");
+      return t("modeSingle");
     }
 
     function applyTranslations() {
@@ -870,415 +927,457 @@
         const k = el.getAttribute("data-i18n-placeholder");
         if (I18N[lang][k]) el.placeholder = I18N[lang][k];
       });
-      document.querySelectorAll(".lang-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.lang === lang);
-      });
-      if (conversation.length === 0) renderEmptyState();
-      updateProvidersHint();
+      document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+      updateModeHint();
+      renderProjects();
+      renderConversations();
+      if (activeMessages.length === 0) renderWelcome();
     }
 
-    function updateProvidersHint() {
-      const el = document.getElementById("activeProvidersHint");
-      if (activeProviderNames.length) {
-        el.textContent = `${t("activeProviders")} ${activeProviderNames.join(", ")}`;
-      }
-    }
-
-    function renderEmptyState() {
-      const box = document.getElementById("chatMessages");
-      const chipsHtml = t("examples")
-        .map((ex, i) => `<button class="chip" data-ex-idx="${i}">${ex.label}</button>`)
-        .join("");
-      box.innerHTML = `
-        <div class="empty-state">
-          <h1>${t("welcomeTitle")}</h1>
-          <p>${t("welcomeDesc")}</p>
-          <div class="chips">${chipsHtml}</div>
-        </div>
-      `;
-      box.querySelectorAll(".chip").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          const ex = t("examples")[Number(chip.dataset.exIdx)];
-          document.getElementById("promptInput").value = ex.text;
-          document.getElementById("promptInput").focus();
-        });
-      });
-    }
-
-    function appendMessage(role, content, meta = null) {
-      const box = document.getElementById("chatMessages");
-      const empty = box.querySelector(".empty-state");
-      if (empty) empty.remove();
-
-      const wrapper = document.createElement("div");
-      wrapper.className = `msg ${role === "user" ? "user" : "ai"}`;
-
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      bubble.innerHTML = role === "user" ? escapeHtml(content) : renderMarkdown(content);
-      wrapper.appendChild(bubble);
-
-      const metaEl = document.createElement("div");
-      metaEl.className = "msg-meta";
-      if (meta) {
-        metaEl.innerHTML = meta;
-      }
-      if (role === "assistant" && content) {
-        const copyBtn = document.createElement("button");
-        copyBtn.className = "copy-btn";
-        copyBtn.textContent = t("copy");
-        copyBtn.onclick = () => {
-          navigator.clipboard.writeText(content);
-          copyBtn.textContent = t("copied");
-          setTimeout(() => (copyBtn.textContent = t("copy")), 1500);
-        };
-        metaEl.appendChild(copyBtn);
-      }
-      if (metaEl.childNodes.length) wrapper.appendChild(metaEl);
-
-      box.appendChild(wrapper);
-      box.scrollTop = box.scrollHeight;
-      return { wrapper, bubble, metaEl };
-    }
-
-    function authHeaders() {
-      const headers = { "Content-Type": "application/json" };
-      const key = document.getElementById("apiKeyInput").value.trim();
-      if (key) headers["Authorization"] = `Bearer ${key}`;
-      return headers;
-    }
-
-    function adminHeaders() {
-      return {
-        "Content-Type": "application/json",
-        "X-Admin-Key": document.getElementById("adminKeyInput").value.trim(),
-      };
+    function updateModeHint() {
+      const strat = document.getElementById("strategySelect").value;
+      const el = document.getElementById("modeHint");
+      el.textContent = strat === "auto" ? `✨ ${t("autoActive")}` : `⚙️ ${t("manualMode")} ${strat}`;
     }
 
     async function loadHealth() {
       try {
         const res = await fetch("/health");
         const data = await res.json();
-        const bar = document.getElementById("providersBar");
-        bar.innerHTML = "";
-        activeProviderNames = Object.keys(data.providers || {});
-        for (const [name, state] of Object.entries(data.providers || {})) {
-          const pill = document.createElement("span");
-          pill.className = "provider-pill";
-          const safeState = ["closed", "open", "half_open"].includes(state) ? state : "open";
-          pill.innerHTML = `<span class="dot ${safeState}"></span>${escapeHtml(name)}`;
-          bar.appendChild(pill);
-        }
-        updateProvidersHint();
+        const names = Object.keys(data.providers || {});
+        document.getElementById("providersStatusText").textContent = `${names.length} ${t("providersActive")}`;
+        document.getElementById("providersStatus").title = names.join(", ");
       } catch (e) { console.error(e); }
     }
 
-    async function loadUsage() {
+    async function loadProjects() {
       try {
-        const res = await fetch("/v1/usage", { headers: authHeaders() });
+        const res = await fetch("/v1/projects", { headers: authHeaders() });
         if (!res.ok) return;
-        const u = await res.json();
-        document.getElementById("statReqs").textContent = u.total_requests;
-        document.getElementById("statTokens").textContent = u.total_input_tokens + u.total_output_tokens;
-        document.getElementById("statCost").textContent = `$${Number(u.total_cost_usd).toFixed(4)}`;
-        document.getElementById("statLatency").textContent = `${u.avg_latency_ms} ms`;
+        projects = await res.json();
+        renderProjects();
       } catch (e) { console.error(e); }
     }
 
-    function renderDecision(decision) {
-      document.getElementById("decisionBadges").innerHTML = `
-        <span class="meta-tag">${escapeHtml(t("colCategory").toLowerCase())}: <strong>${escapeHtml(decision.task_category)}</strong></span>
-        <span class="meta-tag">${escapeHtml(t("colStrategy").toLowerCase())}: <strong>${escapeHtml(decision.strategy)}</strong></span>
-        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">${escapeHtml(t("colFallback").toLowerCase())}: <strong>${escapeHtml(decision.fallback_used ? t("yes") : t("no"))}</strong></span>
-      `;
-      document.getElementById("decisionReason").textContent = decision.reason;
-
-      const list = document.getElementById("scoreList");
+    function renderProjects() {
+      const list = document.getElementById("projectsList");
       list.innerHTML = "";
-      for (const [modelId, score] of Object.entries(decision.scores || {})) {
-        const pct = Math.min(100, Math.max(0, Math.round(Number(score) * 100)));
-        const selected = decision.selected_models.includes(modelId) ? " ★" : "";
+
+      const allItem = document.createElement("div");
+      allItem.className = `nav-item ${activeProjectId === null ? "active" : ""}`;
+      allItem.innerHTML = `<span class="nav-item-label">🗂️ ${escapeHtml(t("allChats"))}</span>`;
+      allItem.addEventListener("click", () => {
+        activeProjectId = null;
+        updateProjectChip();
+        renderProjects();
+        loadConversations();
+      });
+      list.appendChild(allItem);
+
+      for (const p of projects) {
         const item = document.createElement("div");
-        item.className = "score-item";
-        item.innerHTML = `
-          <div class="score-head"><span>${escapeHtml(modelId)}${selected}</span><span>${escapeHtml(score)}</span></div>
-          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
-        `;
+        item.className = `nav-item ${activeProjectId === p.project_id ? "active" : ""}`;
+        const label = document.createElement("span");
+        label.className = "nav-item-label";
+        label.textContent = `📁 ${p.name}`;
+        label.addEventListener("click", () => {
+          activeProjectId = p.project_id;
+          updateProjectChip();
+          renderProjects();
+          loadConversations();
+        });
+        const del = document.createElement("button");
+        del.className = "nav-del";
+        del.textContent = "×";
+        del.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await fetch(`/v1/projects/${p.project_id}`, { method: "DELETE", headers: authHeaders() });
+          if (activeProjectId === p.project_id) activeProjectId = null;
+          updateProjectChip();
+          await loadProjects();
+          await loadConversations();
+        });
+        item.appendChild(label);
+        item.appendChild(del);
         list.appendChild(item);
       }
     }
 
-    async function sendMessage() {
-      const input = document.getElementById("promptInput");
-      const prompt = input.value.trim();
-      const errBox = document.getElementById("errorBox");
-      const sendBtn = document.getElementById("sendBtn");
-      errBox.textContent = "";
-      if (!prompt) { errBox.textContent = t("errEmptyPrompt"); return; }
-
-      input.value = "";
-      conversation.push({ role: "user", content: prompt });
-      appendMessage("user", prompt);
-
-      const useStream = document.getElementById("streamCheckbox").checked;
-      sendBtn.disabled = true;
-      sendBtn.textContent = t("btnSending");
-
-      const aiMsg = appendMessage("assistant", t("thinking"));
-
-      try {
-        if (useStream) {
-          const res = await fetch("/v1/chat/completions", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({
-              model: `auto:${selectedStrategy}`,
-              stream: true,
-              messages: conversation,
-            }),
-          });
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(`HTTP ${res.status}: ${err.detail || "Stream failed"}`);
-          }
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          let fullText = "";
-          let modelLabel = "";
-          aiMsg.bubble.textContent = "";
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const raw = line.slice(6).trim();
-              if (raw === "[DONE]") continue;
-              const chunk = JSON.parse(raw);
-              modelLabel = chunk.model || modelLabel;
-              const delta = chunk.choices?.[0]?.delta?.content;
-              if (delta) {
-                fullText += delta;
-                aiMsg.bubble.innerHTML = renderMarkdown(fullText);
-                const box = document.getElementById("chatMessages");
-                box.scrollTop = box.scrollHeight;
-              }
-            }
-          }
-          conversation.push({ role: "assistant", content: fullText });
-          aiMsg.metaEl.innerHTML = `<span class="meta-tag">${escapeHtml(modelLabel)}</span>`;
-        } else {
-          const res = await fetch("/v1/orchestrate", {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({
-              messages: conversation,
-              strategy: selectedStrategy,
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}: ${data.detail || "Request failed"}`);
-          }
-          conversation.push({ role: "assistant", content: data.content });
-          aiMsg.bubble.innerHTML = renderMarkdown(data.content);
-          aiMsg.metaEl.innerHTML = `
-            <span class="meta-tag">${escapeHtml(data.contributing_models.join(", "))}</span>
-            <span class="meta-tag">${escapeHtml(data.usage.latency_ms)} ms</span>
-            <span class="meta-tag">$${Number(data.usage.estimated_cost_usd).toFixed(5)}</span>
-          `;
-          const copyBtn = document.createElement("button");
-          copyBtn.className = "copy-btn";
-          copyBtn.textContent = t("copy");
-          copyBtn.onclick = () => {
-            navigator.clipboard.writeText(data.content);
-            copyBtn.textContent = t("copied");
-            setTimeout(() => (copyBtn.textContent = t("copy")), 1500);
-          };
-          aiMsg.metaEl.appendChild(copyBtn);
-          renderDecision(data.decision);
-        }
-        loadUsage();
-        loadHealth();
-      } catch (e) {
-        aiMsg.wrapper.remove();
-        conversation.pop();
-        errBox.textContent = e.message || String(e);
-      } finally {
-        sendBtn.disabled = false;
-        sendBtn.textContent = t("btnSend");
+    function updateProjectChip() {
+      const chip = document.getElementById("activeProjectChip");
+      const proj = projects.find((p) => p.project_id === activeProjectId);
+      if (proj) {
+        chip.textContent = `📁 ${proj.name}`;
+        chip.style.display = "inline-block";
+      } else {
+        chip.style.display = "none";
       }
     }
 
-    async function loadHistory() {
-      const errEl = document.getElementById("historyError");
-      const tbody = document.getElementById("historyBody");
-      errEl.textContent = "";
+    async function loadConversations() {
       try {
-        const res = await fetch("/v1/usage/history?limit=50", { headers: authHeaders() });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
-          return;
-        }
-        if (!data.length) {
-          tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">${t("noHistory")}</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = data.map((r) => `
-          <tr>
-            <td>${escapeHtml((r.created_at || "").replace("T", " ").slice(0, 19))}</td>
-            <td><span class="meta-tag">${escapeHtml(r.task_category)}</span></td>
-            <td><span class="meta-tag">${escapeHtml(r.strategy)}</span></td>
-            <td>${escapeHtml(r.models)}</td>
-            <td>${Number(r.input_tokens)} / ${Number(r.output_tokens)}</td>
-            <td>$${Number(r.estimated_cost_usd).toFixed(5)}</td>
-            <td>${Number(r.latency_ms)} ms</td>
-            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${escapeHtml(r.fallback_used ? t("yes") : t("no"))}</span></td>
-          </tr>
-        `).join("");
-      } catch (e) { errEl.textContent = String(e); }
+        const qs = activeProjectId ? `?project_id=${encodeURIComponent(activeProjectId)}` : "";
+        const res = await fetch(`/v1/conversations${qs}`, { headers: authHeaders() });
+        if (!res.ok) return;
+        conversations = await res.json();
+        renderConversations();
+      } catch (e) { console.error(e); }
     }
 
-    async function loadKeys() {
-      const errEl = document.getElementById("adminError");
+    function renderConversations() {
+      const list = document.getElementById("conversationsList");
+      list.innerHTML = "";
+      if (!conversations.length) {
+        list.innerHTML = `<div class="empty-nav">${escapeHtml(t("noConvs"))}</div>`;
+        return;
+      }
+      for (const c of conversations) {
+        const item = document.createElement("div");
+        item.className = `nav-item ${activeConversationId === c.conversation_id ? "active" : ""}`;
+        const label = document.createElement("span");
+        label.className = "nav-item-label";
+        label.textContent = `💬 ${c.title}`;
+        label.addEventListener("click", () => openConversation(c.conversation_id));
+        const del = document.createElement("button");
+        del.className = "nav-del";
+        del.textContent = "×";
+        del.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await fetch(`/v1/conversations/${c.conversation_id}`, { method: "DELETE", headers: authHeaders() });
+          if (activeConversationId === c.conversation_id) startNewChat();
+          await loadConversations();
+        });
+        item.appendChild(label);
+        item.appendChild(del);
+        list.appendChild(item);
+      }
+    }
+
+    async function openConversation(convId) {
+      try {
+        const res = await fetch(`/v1/conversations/${convId}`, { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        activeConversationId = data.conversation.conversation_id;
+        activeMessages = data.messages || [];
+        document.getElementById("activeTitle").textContent = data.conversation.title;
+        renderConversations();
+        renderMessages();
+        document.getElementById("sidebar").classList.remove("open");
+      } catch (e) { console.error(e); }
+    }
+
+    function startNewChat() {
+      activeConversationId = null;
+      activeMessages = [];
+      document.getElementById("activeTitle").textContent = t("newChat");
+      renderConversations();
+      renderWelcome();
+      document.getElementById("sidebar").classList.remove("open");
+    }
+
+    function renderWelcome() {
+      const col = document.getElementById("chatCol");
+      col.innerHTML = `
+        <div class="welcome">
+          <h1>${escapeHtml(t("welcomeTitle"))}</h1>
+          <p>${escapeHtml(t("welcomeDesc"))}</p>
+          <div class="starter-grid" id="starterGrid"></div>
+        </div>
+      `;
+      const grid = document.getElementById("starterGrid");
+      t("starters").forEach((s) => {
+        const card = document.createElement("button");
+        card.className = "starter-card";
+        card.innerHTML = `<div class="starter-title">${escapeHtml(s.t)}</div><div class="starter-sub">${escapeHtml(s.s)}</div>`;
+        card.addEventListener("click", () => {
+          document.getElementById("promptInput").value = s.p;
+          sendMessage();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function buildMessageElement(msg, decision = null) {
+      const wrap = document.createElement("div");
+      wrap.className = `msg ${msg.role === "user" ? "user" : "ai"}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.innerHTML = msg.role === "user" ? escapeHtml(msg.content) : renderMarkdown(msg.content);
+      wrap.appendChild(bubble);
+
+      if (msg.role === "assistant") {
+        const meta = document.createElement("div");
+        meta.className = "ai-meta";
+        const modelsText = msg.models || (decision ? decision.selected_models.join(", ") : "");
+        const mode = msg.execution_mode || (decision ? decision.execution_mode : "single");
+        const latency = msg.latency_ms ? `${Math.round(msg.latency_ms)} ms` : "";
+
+        const summary = document.createElement("span");
+        summary.textContent = `✨ ${modeLabel(mode)}${modelsText ? " · " + modelsText : ""}${latency ? " · " + latency : ""}`;
+        meta.appendChild(summary);
+
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "meta-btn";
+        copyBtn.textContent = t("copy");
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard.writeText(msg.content);
+          copyBtn.textContent = t("copied");
+          setTimeout(() => (copyBtn.textContent = t("copy")), 1400);
+        });
+        meta.appendChild(copyBtn);
+
+        if (decision || msg.task_category) {
+          const detBtn = document.createElement("button");
+          detBtn.className = "meta-btn";
+          detBtn.textContent = t("details");
+          const drawer = document.createElement("div");
+          drawer.className = "xray-drawer";
+
+          const cat = decision ? decision.task_category : msg.task_category;
+          const reason = decision ? decision.reason : `${modeLabel(mode)} (${modelsText})`;
+          let scoresHtml = "";
+          if (decision && decision.scores) {
+            scoresHtml = Object.entries(decision.scores)
+              .map(([mid, sc]) => {
+                const pct = Math.min(100, Math.max(0, Math.round(Number(sc) * 100)));
+                const star = decision.selected_models.includes(mid) ? " ★" : "";
+                return `<div class="score-row"><div class="score-head"><span>${escapeHtml(mid)}${star}</span><span>${escapeHtml(sc)}</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+              })
+              .join("");
+          }
+          drawer.innerHTML = `<div><strong>${escapeHtml(cat)}</strong> · ${escapeHtml(reason)}</div>${scoresHtml}`;
+          detBtn.addEventListener("click", () => drawer.classList.toggle("open"));
+          meta.appendChild(detBtn);
+          wrap.appendChild(meta);
+          wrap.appendChild(drawer);
+        } else {
+          wrap.appendChild(meta);
+        }
+      }
+      return wrap;
+    }
+
+    function renderMessages() {
+      const col = document.getElementById("chatCol");
+      col.innerHTML = "";
+      if (!activeMessages.length) { renderWelcome(); return; }
+      for (const m of activeMessages) {
+        col.appendChild(buildMessageElement(m, m._decision || null));
+      }
+      const scroller = document.getElementById("chatScroll");
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const content = input.value.trim();
+      const errBanner = document.getElementById("errorBanner");
+      const sendBtn = document.getElementById("sendBtn");
+      errBanner.textContent = "";
+      if (!content) return;
+
+      input.value = "";
+      sendBtn.disabled = true;
+      sendBtn.textContent = t("sending");
+
+      try {
+        if (!activeConversationId) {
+          const cRes = await fetch("/v1/conversations", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({ title: t("newChat"), project_id: activeProjectId }),
+          });
+          if (!cRes.ok) {
+            const err = await cRes.json().catch(() => ({}));
+            throw new Error(`HTTP ${cRes.status}: ${err.detail || "Failed"}`);
+          }
+          const conv = await cRes.json();
+          activeConversationId = conv.conversation_id;
+        }
+
+        // Optimistically render user bubble + thinking indicator
+        activeMessages.push({ role: "user", content });
+        activeMessages.push({ role: "assistant", content: t("thinking") });
+        renderMessages();
+
+        const strat = document.getElementById("strategySelect").value;
+        const mRes = await fetch(`/v1/conversations/${activeConversationId}/messages`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ content, strategy: strat }),
+        });
+        const data = await mRes.json();
+        if (!mRes.ok) throw new Error(`HTTP ${mRes.status}: ${data.detail || "Failed"}`);
+
+        activeMessages.pop(); // remove thinking
+        activeMessages.pop(); // replace optimistic user with persisted
+        activeMessages.push(data.user_message);
+        const aiMsg = { ...data.assistant_message, _decision: data.decision };
+        activeMessages.push(aiMsg);
+
+        document.getElementById("activeTitle").textContent = data.conversation.title;
+        renderMessages();
+        loadConversations();
+        loadHealth();
+      } catch (e) {
+        if (activeMessages.length >= 2) {
+          activeMessages.pop();
+          activeMessages.pop();
+          renderMessages();
+        }
+        errBanner.textContent = e.message || String(e);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = t("send");
+      }
+    }
+
+    async function loadUsageModal() {
+      try {
+        const [uRes, hRes] = await Promise.all([
+          fetch("/v1/usage", { headers: authHeaders() }),
+          fetch("/v1/usage/history?limit=30", { headers: authHeaders() }),
+        ]);
+        if (uRes.ok) {
+          const u = await uRes.json();
+          document.getElementById("statReqs").textContent = u.total_requests;
+          document.getElementById("statTokens").textContent = u.total_input_tokens + u.total_output_tokens;
+          document.getElementById("statCost").textContent = `$${Number(u.total_cost_usd).toFixed(4)}`;
+          document.getElementById("statLat").textContent = `${u.avg_latency_ms} ms`;
+        }
+        if (hRes.ok) {
+          const rows = await hRes.json();
+          const tbody = document.getElementById("usageHistoryBody");
+          tbody.innerHTML = rows.length
+            ? rows.map((r) => `<tr><td>${escapeHtml((r.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${escapeHtml(r.task_category)}</td><td>${escapeHtml(r.models)}</td><td>$${Number(r.estimated_cost_usd).toFixed(5)}</td><td>${Number(r.latency_ms)} ms</td></tr>`).join("")
+            : `<tr><td colspan="5" style="color:var(--muted);">—</td></tr>`;
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadAdminKeys() {
+      const errEl = document.getElementById("adminErr");
       const tbody = document.getElementById("keysBody");
       errEl.textContent = "";
       try {
         const res = await fetch("/v1/admin/keys", { headers: adminHeaders() });
         const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Unauthorized"}`;
-          return;
-        }
-        if (!data.length) {
-          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${escapeHtml(t("noKeys"))}</td></tr>`;
-          return;
-        }
+        if (!res.ok) { errEl.textContent = `HTTP ${res.status}: ${data.detail || "Unauthorized"}`; return; }
         tbody.innerHTML = data.map((k) => `
           <tr>
             <td><code>${escapeHtml(k.key_id)}</code></td>
             <td>${escapeHtml(k.tenant_id)}</td>
             <td>${escapeHtml(k.name)}</td>
-            <td>${Number(k.rate_limit_per_minute)} / min</td>
-            <td>${k.monthly_budget_usd != null ? "$" + Number(k.monthly_budget_usd).toFixed(2) : "∞"}</td>
-            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${escapeHtml(k.is_active ? t("active") : t("revoked"))}</span></td>
-            <td>${k.is_active ? `<button class="btn btn-danger revoke-key-btn" data-key-id="${escapeHtml(k.key_id)}">${escapeHtml(t("revoke"))}</button>` : "—"}</td>
+            <td>${Number(k.rate_limit_per_minute)}/dk</td>
+            <td>${escapeHtml(k.is_active ? "active" : "revoked")}</td>
+            <td>${k.is_active ? `<button class="btn-danger rev-btn" data-id="${escapeHtml(k.key_id)}">Revoke</button>` : "—"}</td>
           </tr>
         `).join("");
-        tbody.querySelectorAll(".revoke-key-btn").forEach((btn) => {
-          btn.addEventListener("click", () => revokeKey(btn.dataset.keyId));
+        tbody.querySelectorAll(".rev-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            await fetch(`/v1/admin/keys/${b.dataset.id}`, { method: "DELETE", headers: adminHeaders() });
+            loadAdminKeys();
+          });
         });
       } catch (e) { errEl.textContent = String(e); }
     }
 
-    async function createKey() {
-      const errEl = document.getElementById("adminError");
-      const banner = document.getElementById("newKeyBanner");
+    async function createAdminKey() {
+      const errEl = document.getElementById("adminErr");
+      const alertBox = document.getElementById("newKeyAlert");
       errEl.textContent = "";
-      banner.style.display = "none";
-
+      alertBox.style.display = "none";
       const tenantId = document.getElementById("newTenantId").value.trim();
-      const name = document.getElementById("newKeyName").value.trim() || "default";
-      const rateLimit = parseInt(document.getElementById("newRateLimit").value, 10) || 60;
-      const budgetRaw = document.getElementById("newBudget").value.trim();
-      if (!tenantId) { errEl.textContent = t("errTenantRequired"); return; }
-
-      const body = { tenant_id: tenantId, name, rate_limit_per_minute: rateLimit };
-      if (budgetRaw) body.monthly_budget_usd = parseFloat(budgetRaw);
-
-      try {
-        const res = await fetch("/v1/admin/keys", {
-          method: "POST",
-          headers: adminHeaders(),
-          body: JSON.stringify(body),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
-          return;
-        }
-        banner.innerHTML = `<strong>${escapeHtml(t("keyCreated"))}</strong><br /><code>${escapeHtml(data.api_key)}</code>`;
-        banner.style.display = "block";
-        document.getElementById("apiKeyInput").value = data.api_key;
-        loadKeys();
-      } catch (e) { errEl.textContent = String(e); }
+      if (!tenantId) { errEl.textContent = "Tenant ID required"; return; }
+      const body = {
+        tenant_id: tenantId,
+        name: document.getElementById("newKeyName").value.trim() || "default",
+        rate_limit_per_minute: parseInt(document.getElementById("newRateLimit").value, 10) || 60,
+      };
+      const bVal = document.getElementById("newBudget").value.trim();
+      if (bVal) body.monthly_budget_usd = parseFloat(bVal);
+      const res = await fetch("/v1/admin/keys", { method: "POST", headers: adminHeaders(), body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`; return; }
+      alertBox.innerHTML = `<strong>API Key:</strong> <code>${escapeHtml(data.api_key)}</code>`;
+      alertBox.style.display = "block";
+      loadAdminKeys();
     }
 
-    async function revokeKey(keyId) {
-      const errEl = document.getElementById("adminError");
-      errEl.textContent = "";
-      try {
-        const res = await fetch(`/v1/admin/keys/${keyId}`, {
-          method: "DELETE",
-          headers: adminHeaders(),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
-          return;
-        }
-        loadKeys();
-      } catch (e) { errEl.textContent = String(e); }
-    }
-    window.revokeKey = revokeKey;
-
-    // Event bindings
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-        if (btn.dataset.tab === "history") loadHistory();
-      });
+    // Modal helpers
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach((bg) => {
+      bg.addEventListener("click", (e) => { if (e.target === bg) bg.classList.remove("open"); });
     });
 
-    document.querySelectorAll(".strat-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".strat-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedStrategy = btn.dataset.strategy;
-      });
+    // Event wiring
+    document.getElementById("newChatBtn").addEventListener("click", startNewChat);
+    document.getElementById("menuToggleBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
     });
-
+    document.getElementById("gearBtn").addEventListener("click", () => {
+      document.getElementById("advPopover").classList.toggle("open");
+    });
+    document.getElementById("strategySelect").addEventListener("change", () => {
+      updateModeHint();
+      document.getElementById("advPopover").classList.remove("open");
+    });
+    document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    document.getElementById("promptInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+    document.getElementById("openNewProjectBtn").addEventListener("click", () => openModal("projectModal"));
+    document.getElementById("saveProjectBtn").addEventListener("click", async () => {
+      const name = document.getElementById("projNameInput").value.trim();
+      const err = document.getElementById("projectModalErr");
+      err.textContent = "";
+      if (!name) { err.textContent = "Project name is required"; return; }
+      const res = await fetch("/v1/projects", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name,
+          description: document.getElementById("projDescInput").value.trim(),
+          system_prompt: document.getElementById("projSysInput").value.trim(),
+        }),
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); err.textContent = d.detail || "Error"; return; }
+      const proj = await res.json();
+      document.getElementById("projNameInput").value = "";
+      document.getElementById("projDescInput").value = "";
+      document.getElementById("projSysInput").value = "";
+      closeModal("projectModal");
+      activeProjectId = proj.project_id;
+      await loadProjects();
+      updateProjectChip();
+      await loadConversations();
+      startNewChat();
+    });
+    document.getElementById("openUsageBtn").addEventListener("click", () => { openModal("usageModal"); loadUsageModal(); });
+    document.getElementById("openAdminBtn").addEventListener("click", () => openModal("adminModal"));
+    document.getElementById("openKeyBtn").addEventListener("click", () => openModal("keyModal"));
+    document.getElementById("loadKeysBtn").addEventListener("click", loadAdminKeys);
+    document.getElementById("createKeyBtn").addEventListener("click", createAdminKey);
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         lang = btn.dataset.lang;
         localStorage.setItem("ai_kernel_lang", lang);
         applyTranslations();
+        loadHealth();
       });
     });
 
-    document.getElementById("toggleKeyBtn").addEventListener("click", () => {
-      document.getElementById("keyDrawer").classList.toggle("open");
-    });
-
-    document.getElementById("newChatBtn").addEventListener("click", () => {
-      conversation = [];
-      renderEmptyState();
-    });
-
-    document.getElementById("sendBtn").addEventListener("click", sendMessage);
-    document.getElementById("promptInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-      }
-    });
-
-    document.getElementById("refreshHistoryBtn").addEventListener("click", loadHistory);
-    document.getElementById("loadKeysBtn").addEventListener("click", loadKeys);
-    document.getElementById("createKeyBtn").addEventListener("click", createKey);
-
-    document.getElementById("keysBody").innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${t("keysPrompt")}</td></tr>`;
+    // Init
     applyTranslations();
     loadHealth();
-    loadUsage();
+    loadProjects();
+    loadConversations();
   </script>
 </body>
 </html>

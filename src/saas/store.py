@@ -61,6 +61,43 @@ class UsageSummary(BaseModel):
     avg_latency_ms: float
 
 
+class ProjectRecord(BaseModel):
+    """A tenant-scoped project grouping conversations with shared instructions."""
+
+    project_id: str
+    tenant_id: str
+    name: str
+    description: str = ""
+    system_prompt: str = ""
+    created_at: str
+
+
+class ConversationRecord(BaseModel):
+    """Persistent conversation metadata belonging to a tenant (and optionally a project)."""
+
+    conversation_id: str
+    tenant_id: str
+    project_id: str | None = None
+    title: str
+    created_at: str
+    updated_at: str
+
+
+class ChatMessageRecord(BaseModel):
+    """A single persisted user or assistant message in a conversation."""
+
+    id: int
+    conversation_id: str
+    role: str
+    content: str
+    models: str = ""
+    task_category: str = ""
+    execution_mode: str = ""
+    cost_usd: float = 0.0
+    latency_ms: float = 0.0
+    created_at: str
+
+
 class SaaSStore:
     """Lightweight SQLite store for API keys and usage logs (supports ':memory:')."""
 
@@ -105,6 +142,40 @@ class SaaSStore:
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_usage_tenant ON usage_logs(tenant_id);
+
+                CREATE TABLE IF NOT EXISTS projects (
+                    project_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    system_prompt TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_projects_tenant ON projects(tenant_id);
+
+                CREATE TABLE IF NOT EXISTS conversations (
+                    conversation_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    project_id TEXT,
+                    title TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_conv_tenant ON conversations(tenant_id);
+
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    conversation_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    models TEXT NOT NULL DEFAULT '',
+                    task_category TEXT NOT NULL DEFAULT '',
+                    execution_mode TEXT NOT NULL DEFAULT '',
+                    cost_usd REAL NOT NULL DEFAULT 0.0,
+                    latency_ms REAL NOT NULL DEFAULT 0.0,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_msg_conv ON chat_messages(conversation_id);
                 """
             )
             # Safe migration for existing SQLite databases created in v0.2.x
@@ -325,6 +396,309 @@ class SaaSStore:
                 created_at=row["created_at"],
             )
             for row in rows
+        ]
+
+    # --- Projects & Persistent Conversations ---
+
+    def create_project(
+        self,
+        *,
+        tenant_id: str,
+        name: str,
+        description: str = "",
+        system_prompt: str = "",
+    ) -> ProjectRecord:
+        """Create a new tenant-scoped project workspace."""
+        project_id = f"proj_{uuid4().hex[:10]}"
+        created_at = datetime.now(UTC).isoformat()
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO projects (
+                    project_id, tenant_id, name, description, system_prompt, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (project_id, tenant_id, name, description, system_prompt, created_at),
+            )
+        return ProjectRecord(
+            project_id=project_id,
+            tenant_id=tenant_id,
+            name=name,
+            description=description,
+            system_prompt=system_prompt,
+            created_at=created_at,
+        )
+
+    def list_projects(self, tenant_id: str) -> list[ProjectRecord]:
+        """List all projects belonging to a tenant, newest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT project_id, tenant_id, name, description, system_prompt, created_at
+                FROM projects
+                WHERE tenant_id = ?
+                ORDER BY rowid DESC
+                """,
+                (tenant_id,),
+            ).fetchall()
+        return [
+            ProjectRecord(
+                project_id=r["project_id"],
+                tenant_id=r["tenant_id"],
+                name=r["name"],
+                description=r["description"],
+                system_prompt=r["system_prompt"],
+                created_at=r["created_at"],
+            )
+            for r in rows
+        ]
+
+    def get_project(self, tenant_id: str, project_id: str) -> ProjectRecord | None:
+        """Retrieve a single project scoped to a tenant."""
+        with self._lock:
+            r = self._conn.execute(
+                """
+                SELECT project_id, tenant_id, name, description, system_prompt, created_at
+                FROM projects
+                WHERE project_id = ? AND tenant_id = ?
+                """,
+                (project_id, tenant_id),
+            ).fetchone()
+        if r is None:
+            return None
+        return ProjectRecord(
+            project_id=r["project_id"],
+            tenant_id=r["tenant_id"],
+            name=r["name"],
+            description=r["description"],
+            system_prompt=r["system_prompt"],
+            created_at=r["created_at"],
+        )
+
+    def delete_project(self, tenant_id: str, project_id: str) -> bool:
+        """Delete a project and detach its conversations (preserving chat history)."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE conversations SET project_id = NULL WHERE project_id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            )
+            cursor = self._conn.execute(
+                "DELETE FROM projects WHERE project_id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            )
+        return cursor.rowcount > 0
+
+    def create_conversation(
+        self,
+        *,
+        tenant_id: str,
+        title: str = "New Chat",
+        project_id: str | None = None,
+    ) -> ConversationRecord:
+        """Create a new persistent conversation."""
+        conversation_id = f"conv_{uuid4().hex[:12]}"
+        now = datetime.now(UTC).isoformat()
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO conversations (
+                    conversation_id, tenant_id, project_id, title, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (conversation_id, tenant_id, project_id, title, now, now),
+            )
+        return ConversationRecord(
+            conversation_id=conversation_id,
+            tenant_id=tenant_id,
+            project_id=project_id,
+            title=title,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def list_conversations(
+        self,
+        tenant_id: str,
+        *,
+        project_id: str | None = None,
+        limit: int = 50,
+    ) -> list[ConversationRecord]:
+        """List conversations for a tenant (optionally filtered by project_id)."""
+        with self._lock:
+            if project_id is not None:
+                rows = self._conn.execute(
+                    """
+                    SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                    FROM conversations
+                    WHERE tenant_id = ? AND project_id = ?
+                    ORDER BY updated_at DESC, rowid DESC
+                    LIMIT ?
+                    """,
+                    (tenant_id, project_id, limit),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                    FROM conversations
+                    WHERE tenant_id = ?
+                    ORDER BY updated_at DESC, rowid DESC
+                    LIMIT ?
+                    """,
+                    (tenant_id, limit),
+                ).fetchall()
+        return [
+            ConversationRecord(
+                conversation_id=r["conversation_id"],
+                tenant_id=r["tenant_id"],
+                project_id=r["project_id"],
+                title=r["title"],
+                created_at=r["created_at"],
+                updated_at=r["updated_at"],
+            )
+            for r in rows
+        ]
+
+    def get_conversation(self, tenant_id: str, conversation_id: str) -> ConversationRecord | None:
+        """Retrieve a single conversation scoped to a tenant."""
+        with self._lock:
+            r = self._conn.execute(
+                """
+                SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                FROM conversations
+                WHERE conversation_id = ? AND tenant_id = ?
+                """,
+                (conversation_id, tenant_id),
+            ).fetchone()
+        if r is None:
+            return None
+        return ConversationRecord(
+            conversation_id=r["conversation_id"],
+            tenant_id=r["tenant_id"],
+            project_id=r["project_id"],
+            title=r["title"],
+            created_at=r["created_at"],
+            updated_at=r["updated_at"],
+        )
+
+    def delete_conversation(self, tenant_id: str, conversation_id: str) -> bool:
+        """Delete a tenant's conversation and all of its messages."""
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                "DELETE FROM conversations WHERE conversation_id = ? AND tenant_id = ?",
+                (conversation_id, tenant_id),
+            )
+            if cursor.rowcount > 0:
+                self._conn.execute(
+                    "DELETE FROM chat_messages WHERE conversation_id = ?",
+                    (conversation_id,),
+                )
+        return cursor.rowcount > 0
+
+    def add_chat_message(
+        self,
+        *,
+        tenant_id: str,
+        conversation_id: str,
+        role: str,
+        content: str,
+        models: str = "",
+        task_category: str = "",
+        execution_mode: str = "",
+        cost_usd: float = 0.0,
+        latency_ms: float = 0.0,
+    ) -> ChatMessageRecord:
+        """Append a message to a conversation, auto-titling default conversations."""
+        now = datetime.now(UTC).isoformat()
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                """
+                INSERT INTO chat_messages (
+                    conversation_id, role, content, models,
+                    task_category, execution_mode, cost_usd, latency_ms, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    conversation_id,
+                    role,
+                    content,
+                    models,
+                    task_category,
+                    execution_mode,
+                    cost_usd,
+                    latency_ms,
+                    now,
+                ),
+            )
+            msg_id = int(cursor.lastrowid or 0)
+            if role == "user":
+                auto_title = content.strip().replace("\n", " ")[:56]
+                self._conn.execute(
+                    """
+                    UPDATE conversations
+                    SET title = CASE
+                            WHEN title IN ('New Chat', 'Yeni Sohbet') THEN ?
+                            ELSE title
+                        END,
+                        updated_at = ?
+                    WHERE conversation_id = ? AND tenant_id = ?
+                    """,
+                    (auto_title, now, conversation_id, tenant_id),
+                )
+            else:
+                self._conn.execute(
+                    """
+                    UPDATE conversations
+                    SET updated_at = ?
+                    WHERE conversation_id = ? AND tenant_id = ?
+                    """,
+                    (now, conversation_id, tenant_id),
+                )
+        return ChatMessageRecord(
+            id=msg_id,
+            conversation_id=conversation_id,
+            role=role,
+            content=content,
+            models=models,
+            task_category=task_category,
+            execution_mode=execution_mode,
+            cost_usd=cost_usd,
+            latency_ms=latency_ms,
+            created_at=now,
+        )
+
+    def get_chat_messages(self, tenant_id: str, conversation_id: str) -> list[ChatMessageRecord]:
+        """Return ordered messages for a tenant's conversation."""
+        if self.get_conversation(tenant_id, conversation_id) is None:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT id, conversation_id, role, content, models,
+                       task_category, execution_mode, cost_usd, latency_ms, created_at
+                FROM chat_messages
+                WHERE conversation_id = ?
+                ORDER BY id ASC
+                """,
+                (conversation_id,),
+            ).fetchall()
+        return [
+            ChatMessageRecord(
+                id=int(r["id"]),
+                conversation_id=r["conversation_id"],
+                role=r["role"],
+                content=r["content"],
+                models=r["models"],
+                task_category=r["task_category"],
+                execution_mode=r["execution_mode"],
+                cost_usd=float(r["cost_usd"]),
+                latency_ms=float(r["latency_ms"]),
+                created_at=r["created_at"],
+            )
+            for r in rows
         ]
 
     def close(self) -> None:

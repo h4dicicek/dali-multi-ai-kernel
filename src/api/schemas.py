@@ -16,6 +16,7 @@ from kernel.types import (
     RoutingStrategy,
     UsageMetrics,
 )
+from saas import ChatMessageRecord, ConversationRecord
 
 
 class HealthResponse(BaseModel):
@@ -130,3 +131,37 @@ class CreateAPIKeyResponse(BaseModel):
 class RevokeAPIKeyResponse(BaseModel):
     key_id: str
     revoked: bool
+
+
+# --- Workspace Projects & Persistent Conversations Schemas ---
+
+
+class CreateProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    system_prompt: str = Field(default="", max_length=4000)
+
+
+class CreateConversationRequest(BaseModel):
+    title: str = Field(default="New Chat", min_length=1, max_length=120)
+    project_id: str | None = Field(default=None, max_length=64)
+
+
+class ConversationDetailResponse(BaseModel):
+    conversation: ConversationRecord
+    messages: list[ChatMessageRecord]
+
+
+class SendMessageRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=32_000)
+    strategy: RoutingStrategy = RoutingStrategy.AUTO
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, gt=0, le=8192)
+
+
+class SendMessageResponse(BaseModel):
+    conversation: ConversationRecord
+    user_message: ChatMessageRecord
+    assistant_message: ChatMessageRecord
+    decision: RoutingDecision
+    usage: UsageMetrics

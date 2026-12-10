@@ -63,8 +63,29 @@ class SmartRouter:
         ]
         ranked = sorted(scored_pairs, key=lambda item: item[1], reverse=True)
         scores = {profile.model_id: score for profile, score in ranked}
+        distinct_providers = {profile.provider for profile, _ in ranked}
 
-        if request.strategy in (RoutingStrategy.SYNTHESIZE, RoutingStrategy.CRITIC):
+        # Determine execution mode: explicit strategy OR automatic complexity-based gear shifting
+        if request.strategy == RoutingStrategy.SYNTHESIZE:
+            execution_mode = "synthesize"
+        elif request.strategy == RoutingStrategy.CRITIC:
+            execution_mode = "critic"
+        elif request.strategy == RoutingStrategy.AUTO and len(distinct_providers) >= 2:
+            if analysis.category in (TaskCategory.CODING, TaskCategory.MATH) and (
+                analysis.complexity >= 0.35
+            ):
+                execution_mode = "critic"
+            elif (
+                analysis.category in (TaskCategory.REASONING, TaskCategory.ANALYSIS)
+                and analysis.complexity >= 0.35
+            ) or analysis.complexity >= 0.55:
+                execution_mode = "synthesize"
+            else:
+                execution_mode = "single"
+        else:
+            execution_mode = "single"
+
+        if execution_mode in ("synthesize", "critic"):
             selected_models: list[str] = []
             seen_providers: set[str] = set()
             for profile, _ in ranked:
@@ -78,12 +99,13 @@ class SmartRouter:
 
         reason = (
             f"Task classified as '{analysis.category.value}' "
-            f"(complexity={analysis.complexity}); selected {', '.join(selected_models)} "
-            f"via '{request.strategy.value}' strategy."
+            f"(complexity={analysis.complexity}); mode='{execution_mode}', "
+            f"selected {', '.join(selected_models)} via '{request.strategy.value}' strategy."
         )
         return RoutingDecision(
             task_category=analysis.category,
             strategy=request.strategy,
+            execution_mode=execution_mode,
             selected_models=selected_models,
             reason=reason,
             scores=scores,
