@@ -80,31 +80,44 @@ class AIKernel:
     async def _execute_critic_refiner(
         self,
         request: KernelRequest,
-        producer_id: str,
+        ranked_model_ids: list[str],
         critic_id: str,
-        start: float,
     ) -> tuple[ProviderResult, list[ProviderResult], bool]:
-        """Run Producer -> Critic-Refiner pipeline with graceful fallback to draft."""
-        draft = await self._call_model(producer_id, request)
+        """Run Producer -> Critic-Refiner pipeline with full fallback on failures."""
+        draft, producer_fallback = await self._execute_with_fallback(request, ranked_model_ids)
         all_calls = [draft]
 
-        critic_profile = self.registry.get(critic_id)
-        if critic_profile is None or critic_profile.provider not in self.providers:
-            return draft, all_calls, True
+        # Pick a critic from a different provider than the producer that succeeded
+        critic_candidates = [critic_id] + [m for m in ranked_model_ids if m != critic_id]
+        for candidate_id in critic_candidates:
+            critic_profile = self.registry.get(candidate_id)
+            if (
+                critic_profile is None
+                or critic_profile.provider == draft.provider
+                or critic_profile.provider not in self.providers
+            ):
+                continue
+            try:
+                refined = await self.synthesizer.critique_and_refine(
+                    request,
+                    draft,
+                    critic_provider=self.providers[critic_profile.provider],
+                    critic_model=critic_profile.model_name,
+                )
+                self.circuit_breaker.record_success(critic_profile.provider)
+                if refined.usage.estimated_cost_usd == 0.0 and refined.usage.total_tokens > 0:
+                    refined.usage.estimated_cost_usd = critic_profile.estimate_cost(
+                        refined.usage.input_tokens,
+                        refined.usage.output_tokens,
+                    )
+                all_calls.append(refined)
+                used_fallback = producer_fallback or (candidate_id != critic_id)
+                return refined, all_calls, used_fallback
+            except ProviderError:
+                self.circuit_breaker.record_failure(critic_profile.provider)
+                continue
 
-        try:
-            refined = await self.synthesizer.critique_and_refine(
-                request,
-                draft,
-                critic_provider=self.providers[critic_profile.provider],
-                critic_model=critic_profile.model_name,
-            )
-            self.circuit_breaker.record_success(critic_profile.provider)
-            all_calls.append(refined)
-            return refined, all_calls, False
-        except ProviderError:
-            self.circuit_breaker.record_failure(critic_profile.provider)
-            return draft, all_calls, True
+        return draft, all_calls, True
 
     async def execute(self, request: KernelRequest) -> KernelResponse:
         cache_key: str | None = None
@@ -130,7 +143,13 @@ class AIKernel:
             successes = [r for r in raw_results if isinstance(r, ProviderResult)]
 
             if not successes:
-                raise RuntimeError("All synthesis models failed.")
+                remaining = [m for m in decision.scores if m not in decision.selected_models]
+                if not remaining:
+                    raise RuntimeError("All synthesis models failed.")
+                fallback_res, _ = await self._execute_with_fallback(request, remaining)
+                successes = [fallback_res]
+                decision.fallback_used = True
+                decision.selected_models = [f"{fallback_res.provider}/{fallback_res.model}"]
             all_calls = list(successes)
 
             if len(successes) > 1:
@@ -157,11 +176,11 @@ class AIKernel:
                 contributing_models=contributing,
             )
         elif decision.execution_mode == "critic" and len(decision.selected_models) >= 2:
+            ranked_ids = list(decision.scores.keys())
             final_result, all_calls, critic_failed = await self._execute_critic_refiner(
                 request,
-                producer_id=decision.selected_models[0],
+                ranked_model_ids=ranked_ids,
                 critic_id=decision.selected_models[1],
-                start=start,
             )
             if critic_failed:
                 decision.fallback_used = True

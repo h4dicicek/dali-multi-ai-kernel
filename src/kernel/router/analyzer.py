@@ -35,6 +35,10 @@ _CATEGORY_KEYWORDS: dict[TaskCategory, tuple[str, ...]] = {
         "fastapi",
         "kod",
         "hata ayıkla",
+        "asenkron",
+        "veritabanı",
+        "optimize",
+        "örnek kod",
     ),
     TaskCategory.MATH: (
         "integral",
@@ -49,6 +53,10 @@ _CATEGORY_KEYWORDS: dict[TaskCategory, tuple[str, ...]] = {
         "denklem",
         "türev",
         "olasılık",
+        "hesapla",
+        "formül",
+        "yasası",
+        "little",
     ),
     TaskCategory.REASONING: (
         "why",
@@ -64,6 +72,10 @@ _CATEGORY_KEYWORDS: dict[TaskCategory, tuple[str, ...]] = {
         "mimari",
         "karşılaştır",
         "avantaj",
+        "mikroservis",
+        "monolit",
+        "artı ve eksi",
+        "neden",
     ),
     TaskCategory.ANALYSIS: (
         "analyze",

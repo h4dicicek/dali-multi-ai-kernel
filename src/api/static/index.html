@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Orchestration Kernel</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #09090b;
@@ -360,7 +362,19 @@
     }
     .bubble pre code { background: transparent; padding: 0; }
     .bubble p + p { margin-top: 9px; }
-    .bubble ul { padding-left: 20px; margin: 7px 0; }
+    .bubble h1, .bubble h2, .bubble h3 {
+      font-weight: 600;
+      margin: 14px 0 6px;
+      letter-spacing: -0.015em;
+      color: #fff;
+    }
+    .bubble h1 { font-size: 1.18rem; }
+    .bubble h2 { font-size: 1.06rem; }
+    .bubble h3 { font-size: 0.98rem; }
+    .bubble ul, .bubble ol { padding-left: 20px; margin: 7px 0; }
+    .bubble li + li { margin-top: 3px; }
+    .bubble em { color: var(--text-soft); font-style: italic; }
+    .bubble .math-display { margin: 10px 0; overflow-x: auto; }
 
     /* Subtle AI Transparency Row */
     .ai-meta {
@@ -971,24 +985,82 @@
         .replace(/'/g, "&#39;");
     }
 
+    function renderKatexExpr(expr, displayMode) {
+      if (window.katex) {
+        try {
+          return window.katex.renderToString(expr.trim(), {
+            displayMode,
+            throwOnError: false,
+            strict: false,
+          });
+        } catch (_e) { /* fall through */ }
+      }
+      return escapeHtml(expr.trim());
+    }
+
     function renderMarkdown(text) {
-      const blocks = [];
-      let safe = escapeHtml(text || "");
-      safe = safe.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) => {
-        const i = blocks.length;
-        blocks.push(`<pre><code>${code}</code></pre>`);
-        return `@@BLK_${i}@@`;
-      });
-      safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+      const tokens = [];
+      const stash = (html) => {
+        const i = tokens.length;
+        tokens.push(html);
+        return `@@TOK_${i}@@`;
+      };
+
+      let raw = String(text || "");
+
+      // 1. Stash fenced code blocks before escaping/math
+      raw = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) =>
+        stash(`<pre><code>${escapeHtml(code)}</code></pre>`)
+      );
+
+      // 2. Stash display math ($$...$$ and \[...\])
+      raw = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) =>
+        stash(`<div class="math-display">${renderKatexExpr(expr, true)}</div>`)
+      );
+      raw = raw.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) =>
+        stash(`<div class="math-display">${renderKatexExpr(expr, true)}</div>`)
+      );
+
+      // 3. Stash inline math ($...$ and \(...\))
+      raw = raw.replace(/\$([^\n$]+?)\$/g, (_, expr) =>
+        stash(renderKatexExpr(expr, false))
+      );
+      raw = raw.replace(/\\\((.+?)\\\)/g, (_, expr) =>
+        stash(renderKatexExpr(expr, false))
+      );
+
+      // 4. Escape remaining HTML safely
+      let safe = escapeHtml(raw);
+
+      // 5. Inline code, bold, italic, headings, lists
+      safe = safe.replace(/`([^`]+)`/g, (_, c) => stash(`<code>${c}</code>`));
+      safe = safe.replace(/^###\s+(.+)$/gm, "<h3>$1</h3>");
+      safe = safe.replace(/^##\s+(.+)$/gm, "<h2>$1</h2>");
+      safe = safe.replace(/^#\s+(.+)$/gm, "<h1>$1</h1>");
       safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
       safe = safe.replace(/^\s*[-*]\s+(.+)$/gm, "<li>$1</li>");
       safe = safe.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
       safe = safe.replace(/<\/ul>\s*<ul>/g, "");
+
       safe = safe
         .split(/\n{2,}/)
-        .map((p) => (p.startsWith("<ul>") || p.startsWith("@@BLK_") ? p : `<p>${p.replace(/\n/g, "<br />")}</p>`))
+        .map((p) => {
+          const trimmed = p.trim();
+          if (
+            trimmed.startsWith("<h") ||
+            trimmed.startsWith("<ul>") ||
+            trimmed.startsWith("@@TOK_")
+          ) {
+            return trimmed;
+          }
+          return `<p>${trimmed.replace(/\n/g, "<br />")}</p>`;
+        })
         .join("");
-      blocks.forEach((html, i) => { safe = safe.replace(`@@BLK_${i}@@`, html); });
+
+      tokens.forEach((html, i) => {
+        safe = safe.replace(`@@TOK_${i}@@`, html);
+      });
       return safe;
     }
 

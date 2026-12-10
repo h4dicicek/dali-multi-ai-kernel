@@ -33,7 +33,15 @@ class SmartRouter:
     def score_model(
         self, profile: ModelProfile, category: TaskCategory, strategy: RoutingStrategy
     ) -> float:
-        w_cap, w_speed, w_cost = STRATEGY_WEIGHTS[strategy]
+        if strategy == RoutingStrategy.AUTO and category in (
+            TaskCategory.CODING,
+            TaskCategory.MATH,
+            TaskCategory.REASONING,
+            TaskCategory.ANALYSIS,
+        ):
+            w_cap, w_speed, w_cost = (0.82, 0.10, 0.08)
+        else:
+            w_cap, w_speed, w_cost = STRATEGY_WEIGHTS[strategy]
         score = (
             (profile.capability_for(category) * w_cap)
             + (profile.speed_score * w_speed)
@@ -72,12 +80,12 @@ class SmartRouter:
             execution_mode = "critic"
         elif request.strategy == RoutingStrategy.AUTO and len(distinct_providers) >= 2:
             if analysis.category in (TaskCategory.CODING, TaskCategory.MATH) and (
-                analysis.complexity >= 0.35
+                analysis.complexity >= 0.28 or len(analysis.signals) >= 2
             ):
                 execution_mode = "critic"
             elif (
                 analysis.category in (TaskCategory.REASONING, TaskCategory.ANALYSIS)
-                and analysis.complexity >= 0.35
+                and (analysis.complexity >= 0.25 or len(analysis.signals) >= 2)
             ) or analysis.complexity >= 0.55:
                 execution_mode = "synthesize"
             else:
