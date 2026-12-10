@@ -141,6 +141,7 @@ def test_factory_uses_mocks_when_no_keys_and_real_providers_when_configured() ->
         deepseek_api_key="",
         groq_api_key="",
         openrouter_api_key="",
+        ollama_base_url="",
     )
     mock_providers = build_providers_from_settings(empty_settings)
     assert all(isinstance(p, MockProvider) for p in mock_providers.values())
@@ -149,8 +150,10 @@ def test_factory_uses_mocks_when_no_keys_and_real_providers_when_configured() ->
         _env_file=None,  # type: ignore[call-arg]
         openai_api_key="sk-test",
         gemini_api_key="gm-test",
+        ollama_base_url="http://localhost:11434/v1",
     )
     kernel = build_kernel_from_settings(configured_settings)
     assert isinstance(kernel.providers["openai"], OpenAICompatibleProvider)
     assert isinstance(kernel.providers["gemini"], GeminiProvider)
+    assert isinstance(kernel.providers["ollama"], OpenAICompatibleProvider)
     assert "anthropic" not in kernel.providers

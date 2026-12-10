@@ -180,6 +180,60 @@
       "cost_per_1k_output": 0.0,
       "speed_score": 0.84,
       "context_window": 128000
+    },
+    {
+      "model_id": "ollama/qwen2.5-coder:7b",
+      "provider": "ollama",
+      "model_name": "qwen2.5-coder:7b",
+      "capabilities": {
+        "coding": 0.87,
+        "reasoning": 0.8,
+        "analysis": 0.81,
+        "creative": 0.76,
+        "fast_qa": 0.84,
+        "math": 0.82,
+        "general": 0.82
+      },
+      "cost_per_1k_input": 0.0,
+      "cost_per_1k_output": 0.0,
+      "speed_score": 0.86,
+      "context_window": 32768
+    },
+    {
+      "model_id": "ollama/deepseek-r1:8b",
+      "provider": "ollama",
+      "model_name": "deepseek-r1:8b",
+      "capabilities": {
+        "coding": 0.83,
+        "reasoning": 0.88,
+        "analysis": 0.84,
+        "creative": 0.74,
+        "fast_qa": 0.75,
+        "math": 0.89,
+        "general": 0.81
+      },
+      "cost_per_1k_input": 0.0,
+      "cost_per_1k_output": 0.0,
+      "speed_score": 0.78,
+      "context_window": 32768
+    },
+    {
+      "model_id": "ollama/llama3.2:3b",
+      "provider": "ollama",
+      "model_name": "llama3.2:3b",
+      "capabilities": {
+        "coding": 0.74,
+        "reasoning": 0.75,
+        "analysis": 0.77,
+        "creative": 0.8,
+        "fast_qa": 0.9,
+        "math": 0.73,
+        "general": 0.8
+      },
+      "cost_per_1k_input": 0.0,
+      "cost_per_1k_output": 0.0,
+      "speed_score": 0.94,
+      "context_window": 128000
     }
   ]
 }

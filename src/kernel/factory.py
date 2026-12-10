@@ -68,6 +68,14 @@ def build_providers_from_settings(settings: Settings) -> dict[str, BaseProvider]
             timeout_seconds=timeout,
         )
 
+    if settings.ollama_base_url:
+        providers["ollama"] = OpenAICompatibleProvider(
+            name="ollama",
+            api_key="",
+            base_url=settings.ollama_base_url,
+            timeout_seconds=timeout,
+        )
+
     if not providers and settings.use_mock_when_unconfigured:
         for name in ("openai", "anthropic", "gemini", "deepseek"):
             providers[name] = MockProvider(name=name, latency_ms=2.0)
