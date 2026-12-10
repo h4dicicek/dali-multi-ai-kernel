@@ -6,22 +6,22 @@
   <title>AI Orchestration Kernel</title>
   <style>
     :root {
-      --bg: #0c1017;
-      --sidebar: #10151f;
-      --surface: #151c29;
-      --surface-hover: #1c2536;
+      --bg: #09090b;
+      --sidebar: #0e0e11;
+      --surface: #151518;
+      --surface-hover: #1e1e23;
+      --surface-active: #25252b;
       --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #eef2f8;
-      --text-soft: #b8c4d9;
-      --muted: #7c8ca6;
-      --accent: #6366f1;
-      --accent-hover: #7c7ff5;
-      --accent-soft: rgba(99, 102, 241, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text: #f4f4f5;
+      --text-soft: #a1a1aa;
+      --muted: #71717a;
+      --primary: #f4f4f5;
+      --primary-hover: #ffffff;
+      --primary-text: #09090b;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
-      --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
@@ -32,12 +32,25 @@
       line-height: 1.6;
       display: flex;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
     }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    svg.ico-sm { width: 13px; height: 13px; }
 
     /* Sidebar */
     aside.sidebar {
-      width: 272px;
-      min-width: 272px;
+      width: 268px;
+      min-width: 268px;
       background: var(--sidebar);
       border-right: 1px solid var(--border);
       display: flex;
@@ -47,58 +60,56 @@
       z-index: 30;
     }
     .sidebar-top {
-      padding: 16px 14px 12px;
+      padding: 15px 14px 12px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       border-bottom: 1px solid var(--border);
     }
     .brand-row { display: flex; align-items: center; justify-content: space-between; }
-    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 0.95rem; letter-spacing: -0.01em; }
-    .brand-icon {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #6366f1, #22d3ee);
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 0.93rem; letter-spacing: -0.015em; }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--primary);
+      color: var(--primary-text);
       display: grid;
       place-items: center;
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: #fff;
     }
     .new-chat-btn {
       width: 100%;
-      background: var(--accent);
-      color: #fff;
-      border: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
       border-radius: 9px;
-      padding: 9px 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      padding: 8px 12px;
+      font-size: 0.83rem;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      transition: background 0.15s;
+      gap: 7px;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .new-chat-btn:hover { background: var(--accent-hover); }
+    .new-chat-btn:hover { background: var(--surface-hover); border-color: rgba(255, 255, 255, 0.25); }
 
     .sidebar-scroll {
       flex: 1;
       overflow-y: auto;
-      padding: 12px 10px;
+      padding: 14px 10px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
     }
     .sec-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 8px 6px;
-      font-size: 0.7rem;
-      font-weight: 700;
+      font-size: 0.69rem;
+      font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
@@ -107,10 +118,11 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 0.95rem;
       cursor: pointer;
-      padding: 0 4px;
+      padding: 3px;
       border-radius: 5px;
+      display: grid;
+      place-items: center;
     }
     .sec-add:hover { color: var(--text); background: var(--surface-hover); }
 
@@ -120,16 +132,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border-radius: 8px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       color: var(--text-soft);
       cursor: pointer;
-      transition: background 0.12s;
+      transition: background 0.12s, color 0.12s;
       user-select: none;
     }
     .nav-item:hover { background: var(--surface-hover); color: var(--text); }
-    .nav-item.active { background: var(--accent-soft); color: #fff; font-weight: 600; }
+    .nav-item.active { background: var(--surface-active); color: #fff; font-weight: 500; }
     .nav-item-label {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -139,18 +151,20 @@
       align-items: center;
       gap: 8px;
     }
+    .nav-item-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-del {
       opacity: 0;
       background: transparent;
       border: none;
       color: var(--muted);
       cursor: pointer;
-      font-size: 0.78rem;
-      padding: 2px 5px;
-      border-radius: 4px;
+      padding: 3px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
     }
     .nav-item:hover .nav-del { opacity: 1; }
-    .nav-del:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
+    .nav-del:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
     .empty-nav { padding: 6px 10px; font-size: 0.78rem; color: var(--muted); }
 
     .sidebar-footer {
@@ -158,9 +172,8 @@
       border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
-    .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; }
     .footer-btn {
       width: 100%;
       background: transparent;
@@ -173,7 +186,8 @@
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      transition: background 0.12s, color 0.12s;
     }
     .footer-btn:hover { background: var(--surface-hover); color: var(--text); }
 
@@ -188,12 +202,12 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 4px 8px;
-      font-size: 0.72rem;
-      font-weight: 700;
+      padding: 3px 8px;
+      font-size: 0.7rem;
+      font-weight: 600;
       cursor: pointer;
     }
-    .lang-btn.active { background: var(--accent); color: #fff; }
+    .lang-btn.active { background: var(--surface-active); color: var(--text); }
 
     /* Main Workspace */
     .workspace {
@@ -203,16 +217,17 @@
       height: 100vh;
       min-width: 0;
       position: relative;
+      background: var(--bg);
     }
     .topbar {
-      height: 54px;
+      height: 52px;
       padding: 0 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: rgba(12, 16, 23, 0.85);
+      background: rgba(9, 9, 11, 0.88);
       backdrop-filter: blur(8px);
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -221,31 +236,36 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 5px 9px;
+      padding: 6px;
       border-radius: 7px;
       cursor: pointer;
+      align-items: center;
+      justify-content: center;
     }
     .conv-title {
-      font-size: 0.92rem;
-      font-weight: 600;
+      font-size: 0.9rem;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     .proj-chip {
+      display: none;
+      align-items: center;
+      gap: 5px;
       font-size: 0.72rem;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: #c7d2fe;
-      border: 1px solid rgba(99, 102, 241, 0.3);
+      background: var(--surface);
+      color: var(--text-soft);
+      border: 1px solid var(--border-strong);
       white-space: nowrap;
     }
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--muted);
       padding: 4px 10px;
       border-radius: 999px;
@@ -253,7 +273,7 @@
       border: 1px solid var(--border);
       white-space: nowrap;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 
     /* Chat Area */
     .chat-scroll {
@@ -262,24 +282,24 @@
       padding: 28px 20px 18px;
     }
     .chat-col {
-      max-width: 780px;
+      max-width: 760px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 22px;
+      gap: 24px;
     }
     .welcome {
-      margin-top: 8vh;
+      margin-top: 9vh;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
-    .welcome h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
-    .welcome p { max-width: 520px; color: var(--muted); font-size: 0.94rem; }
+    .welcome h1 { font-size: 1.55rem; font-weight: 600; letter-spacing: -0.025em; }
+    .welcome p { max-width: 500px; color: var(--muted); font-size: 0.92rem; }
     .starter-grid {
-      margin-top: 10px;
+      margin-top: 14px;
       width: 100%;
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -293,40 +313,43 @@
       padding: 13px 15px;
       text-align: left;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: background 0.15s, border-color 0.15s;
       color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    .starter-card:hover { border-color: var(--accent); background: var(--surface-hover); transform: translateY(-1px); }
-    .starter-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 3px; }
+    .starter-card:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+    .starter-head { display: flex; align-items: center; gap: 7px; font-size: 0.84rem; font-weight: 600; }
     .starter-sub { font-size: 0.77rem; color: var(--muted); }
 
     /* Messages */
     .msg { display: flex; flex-direction: column; gap: 6px; }
     .msg.user { align-items: flex-end; }
     .msg.user .bubble {
-      background: #232b42;
+      background: #1c1c21;
       border: 1px solid var(--border-strong);
       border-radius: 16px 16px 4px 16px;
-      padding: 11px 16px;
+      padding: 10px 15px;
       max-width: 82%;
-      font-size: 0.94rem;
+      font-size: 0.93rem;
       white-space: pre-wrap;
     }
     .msg.ai { align-items: flex-start; }
     .msg.ai .bubble {
       width: 100%;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       color: var(--text);
     }
     .bubble pre {
-      background: #090d14;
+      background: #050506;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 14px;
       overflow-x: auto;
       margin: 10px 0;
       font-family: Consolas, "Fira Code", monospace;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
     }
     .bubble code {
       background: rgba(255, 255, 255, 0.08);
@@ -345,18 +368,22 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
       margin-top: 4px;
     }
+    .meta-summary { display: inline-flex; align-items: center; gap: 5px; }
     .meta-btn {
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 5px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .meta-btn:hover { color: var(--text); background: var(--surface-hover); }
     .xray-drawer {
@@ -367,46 +394,47 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 14px;
-      font-size: 0.79rem;
+      font-size: 0.78rem;
       color: var(--text-soft);
     }
     .xray-drawer.open { display: block; }
     .score-row { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; }
-    .score-head { display: flex; justify-content: space-between; font-size: 0.75rem; }
+    .score-head { display: flex; justify-content: space-between; font-size: 0.74rem; }
     .bar-bg { height: 5px; background: var(--bg); border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .bar-fill { height: 100%; background: var(--text); border-radius: 999px; }
 
-    /* Bottom Composer (Clean, Zero-Choice!) */
+    /* Bottom Composer */
     .composer-wrap {
-      padding: 12px 20px 20px;
-      background: linear-gradient(to top, var(--bg) 75%, transparent);
+      padding: 10px 20px 20px;
+      background: linear-gradient(to top, var(--bg) 78%, transparent);
     }
     .composer-box {
-      max-width: 780px;
+      max-width: 760px;
       margin: 0 auto;
       background: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 10px 12px 10px 16px;
+      border-radius: 15px;
+      padding: 11px 12px 10px 15px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       position: relative;
       transition: border-color 0.15s;
     }
-    .composer-box:focus-within { border-color: var(--accent); }
+    .composer-box:focus-within { border-color: rgba(255, 255, 255, 0.32); }
     .composer-box textarea {
       width: 100%;
       background: transparent;
       border: none;
       color: var(--text);
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       resize: none;
-      min-height: 28px;
+      min-height: 26px;
       max-height: 160px;
       outline: none;
     }
+    .composer-box textarea::placeholder { color: var(--muted); }
     .composer-bar {
       display: flex;
       align-items: center;
@@ -414,65 +442,71 @@
       gap: 10px;
     }
     .auto-hint {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .composer-actions { display: flex; align-items: center; gap: 8px; }
+    .composer-actions { display: flex; align-items: center; gap: 6px; }
     .gear-btn {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
       border-radius: 8px;
-      padding: 6px 9px;
-      font-size: 0.8rem;
+      padding: 6px 8px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
-    .gear-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .gear-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
     .send-btn {
-      background: var(--accent);
-      color: #fff;
+      background: var(--primary);
+      color: var(--primary-text);
       border: none;
-      border-radius: 9px;
-      padding: 7px 16px;
-      font-size: 0.84rem;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
     }
-    .send-btn:hover { background: var(--accent-hover); }
-    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .send-btn:hover { background: var(--primary-hover); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    /* Optional Power-User Popover (Hidden by default!) */
+    /* Optional Power-User Popover */
     .adv-popover {
       display: none;
       position: absolute;
-      bottom: 62px;
+      bottom: 58px;
       right: 12px;
       background: var(--sidebar);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
+      border-radius: 11px;
       padding: 12px;
-      width: 240px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      width: 235px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
       z-index: 25;
       flex-direction: column;
       gap: 8px;
       font-size: 0.8rem;
     }
     .adv-popover.open { display: flex; }
-    .adv-popover label { color: var(--muted); font-size: 0.74rem; }
+    .adv-popover label { color: var(--muted); font-size: 0.73rem; }
     .adv-popover select {
       background: var(--bg);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 7px;
       padding: 6px 8px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
     }
     .error-banner {
-      max-width: 780px;
+      max-width: 760px;
       margin: 0 auto 8px;
       color: #fca5a5;
       font-size: 0.82rem;
@@ -483,7 +517,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.72);
       backdrop-filter: blur(4px);
       z-index: 50;
       align-items: center;
@@ -496,7 +530,7 @@
       border: 1px solid var(--border-strong);
       border-radius: 14px;
       width: 100%;
-      max-width: 680px;
+      max-width: 660px;
       max-height: 86vh;
       overflow-y: auto;
       padding: 20px;
@@ -505,41 +539,52 @@
       gap: 14px;
     }
     .modal-head { display: flex; justify-content: space-between; align-items: center; }
-    .modal-head h3 { font-size: 1rem; font-weight: 700; }
-    .close-btn { background: transparent; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
-    .close-btn:hover { color: var(--text); }
+    .modal-head h3 { font-size: 0.96rem; font-weight: 600; }
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+    }
+    .close-btn:hover { color: var(--text); background: var(--surface-hover); }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.76rem; color: var(--muted); }
+    .field label { font-size: 0.75rem; color: var(--muted); }
     .field input, .field textarea {
       background: var(--bg);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       color: var(--text);
       border-radius: 8px;
       padding: 8px 11px;
       font-family: inherit;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
+      outline: none;
     }
+    .field input:focus, .field textarea:focus { border-color: rgba(255, 255, 255, 0.35); }
     .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     @media (max-width: 640px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
     .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    .stat-label { font-size: 0.72rem; color: var(--muted); }
-    .stat-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .stat-label { font-size: 0.71rem; color: var(--muted); }
+    .stat-val { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+    th { color: var(--muted); font-size: 0.71rem; text-transform: uppercase; }
     .btn-danger {
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fca5a5;
       padding: 4px 9px;
       border-radius: 6px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       cursor: pointer;
     }
     .key-alert {
       display: none;
-      background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
       border-radius: 9px;
       padding: 10px 12px;
       font-size: 0.82rem;
@@ -555,12 +600,14 @@
   </style>
 </head>
 <body>
-  <!-- LEFT SIDEBAR: PROJECTS & CONVERSATION HISTORY -->
+  <!-- LEFT SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-top">
       <div class="brand-row">
         <div class="brand">
-          <div class="brand-icon">AI</div>
+          <div class="brand-mark">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          </div>
           <span>AI Kernel</span>
         </div>
         <div class="lang-switch">
@@ -568,14 +615,19 @@
           <button class="lang-btn" data-lang="en">EN</button>
         </div>
       </div>
-      <button class="new-chat-btn" id="newChatBtn">+ <span data-i18n="newChat">Yeni Sohbet</span></button>
+      <button class="new-chat-btn" id="newChatBtn">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-i18n="newChat">Yeni Sohbet</span>
+      </button>
     </div>
 
     <div class="sidebar-scroll">
       <div>
         <div class="sec-head">
           <span data-i18n="projects">Projeler</span>
-          <button class="sec-add" id="openNewProjectBtn" title="Yeni Proje">+</button>
+          <button class="sec-add" id="openNewProjectBtn" title="Yeni Proje">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </div>
         <div class="nav-list" id="projectsList"></div>
       </div>
@@ -589,9 +641,18 @@
     </div>
 
     <div class="sidebar-footer">
-      <button class="footer-btn" id="openUsageBtn">📊 <span data-i18n="usageMenu">Kullanım & Maliyet</span></button>
-      <button class="footer-btn" id="openAdminBtn">🛡️ <span data-i18n="adminMenu">Yönetici Anahtarları</span></button>
-      <button class="footer-btn" id="openKeyBtn">🔑 <span data-i18n="keyMenu">API Anahtarı</span></button>
+      <button class="footer-btn" id="openUsageBtn">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        <span data-i18n="usageMenu">Kullanım & Maliyet</span>
+      </button>
+      <button class="footer-btn" id="openAdminBtn">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span data-i18n="adminMenu">Yönetici Anahtarları</span>
+      </button>
+      <button class="footer-btn" id="openKeyBtn">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        <span data-i18n="keyMenu">API Anahtarı</span>
+      </button>
     </div>
   </aside>
 
@@ -599,9 +660,11 @@
   <div class="workspace">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="menu-toggle" id="menuToggleBtn">☰</button>
+        <button class="menu-toggle" id="menuToggleBtn">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
         <span class="conv-title" id="activeTitle" data-i18n="newChat">Yeni Sohbet</span>
-        <span class="proj-chip" id="activeProjectChip" style="display:none;"></span>
+        <span class="proj-chip" id="activeProjectChip"></span>
       </div>
       <div class="status-pill" id="providersStatus" title="">
         <span class="dot"></span>
@@ -630,10 +693,15 @@
 
         <textarea id="promptInput" rows="1" data-i18n-placeholder="placeholder" placeholder="Ne sormak istersin? Sistem en uygun yapay zekayı otomatik seçer..."></textarea>
         <div class="composer-bar">
-          <span class="auto-hint" id="modeHint">✨ <span data-i18n="autoActive">Tam Otomatik Seçim aktif</span></span>
+          <span class="auto-hint" id="modeHint"></span>
           <div class="composer-actions">
-            <button class="gear-btn" id="gearBtn" title="Gelişmiş ayarlar">⚙️</button>
-            <button class="send-btn" id="sendBtn" data-i18n="send">Gönder</button>
+            <button class="gear-btn" id="gearBtn" title="Gelişmiş ayarlar">
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button class="send-btn" id="sendBtn">
+              <span data-i18n="send">Gönder</span>
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -645,7 +713,9 @@
     <div class="modal" style="max-width:460px;">
       <div class="modal-head">
         <h3 data-i18n="createProjectTitle">Yeni Proje Oluştur</h3>
-        <button class="close-btn" data-close="projectModal">×</button>
+        <button class="close-btn" data-close="projectModal">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="field">
         <label for="projNameInput" data-i18n="projName">Proje Adı</label>
@@ -660,7 +730,7 @@
         <textarea id="projSysInput" rows="3" placeholder="Bu projedeki tüm sohbetlerde geçerli olacak kurallar..."></textarea>
       </div>
       <div id="projectModalErr" class="error-banner" style="margin:0;"></div>
-      <button class="send-btn" id="saveProjectBtn" data-i18n="save">Oluştur</button>
+      <button class="send-btn" id="saveProjectBtn" style="justify-content:center;" data-i18n="save">Oluştur</button>
     </div>
   </div>
 
@@ -669,7 +739,9 @@
     <div class="modal">
       <div class="modal-head">
         <h3 data-i18n="usageMenu">Kullanım & Maliyet</h3>
-        <button class="close-btn" data-close="usageModal">×</button>
+        <button class="close-btn" data-close="usageModal">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="stats-grid">
         <div class="stat-box"><div class="stat-label" data-i18n="statReqs">Toplam İstek</div><div class="stat-val" id="statReqs">0</div></div>
@@ -699,7 +771,9 @@
     <div class="modal">
       <div class="modal-head">
         <h3 data-i18n="adminMenu">Yönetici Anahtarları</h3>
-        <button class="close-btn" data-close="adminModal">×</button>
+        <button class="close-btn" data-close="adminModal">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="field">
         <label for="adminKeyInput">X-Admin-Key</label>
@@ -714,7 +788,7 @@
         <div class="field"><label>Req/dk</label><input id="newRateLimit" type="number" value="60" min="1" /></div>
         <div class="field"><label>Bütçe ($)</label><input id="newBudget" type="number" step="0.01" min="0.01" placeholder="∞" /></div>
       </div>
-      <button class="send-btn" id="createKeyBtn" data-i18n="createKey">Yeni Anahtar Oluştur</button>
+      <button class="send-btn" id="createKeyBtn" style="justify-content:center;" data-i18n="createKey">Yeni Anahtar Oluştur</button>
       <div id="adminErr" class="error-banner" style="margin:0;"></div>
       <div id="newKeyAlert" class="key-alert"></div>
       <div style="overflow-x:auto;">
@@ -733,17 +807,35 @@
     <div class="modal" style="max-width:440px;">
       <div class="modal-head">
         <h3 data-i18n="keyMenu">API Anahtarı</h3>
-        <button class="close-btn" data-close="keyModal">×</button>
+        <button class="close-btn" data-close="keyModal">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="field">
         <label for="apiKeyInput" data-i18n="bearerHint">SaaS kimlik doğrulaması açıksa Bearer anahtarını gir:</label>
         <input id="apiKeyInput" type="password" placeholder="ak_live_..." />
       </div>
-      <button class="send-btn" data-close="keyModal" data-i18n="done">Tamam</button>
+      <button class="send-btn" data-close="keyModal" style="justify-content:center;" data-i18n="done">Tamam</button>
     </div>
   </div>
 
   <script>
+    const ICONS = {
+      inbox: `<svg class="ico" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
+      folder: `<svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+      chat: `<svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+      x: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+      sparkles: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>`,
+      sliders: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>`,
+      copy: `<svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+      check: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`,
+      chevron: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`,
+      code: `<svg class="ico" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      layers: `<svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+      zap: `<svg class="ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      cpu: `<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`,
+    };
+
     const I18N = {
       tr: {
         newChat: "Yeni Sohbet",
@@ -787,19 +879,19 @@
         bearerHint: "SaaS kimlik doğrulaması açıksa Bearer anahtarını gir:",
         done: "Tamam",
         noConvs: "Henüz sohbet yok.",
-        details: "Detaylar ▾",
+        details: "Detaylar",
         copy: "Kopyala",
-        copied: "Kopyalandı ✓",
+        copied: "Kopyalandı",
         thinking: "En uygun yapay zeka seçiliyor...",
         providersActive: "sağlayıcı aktif",
         modeSingle: "Tekli Optimal",
         modeSynth: "Çoklu Sentez",
-        modeCritic: "Denetimli (Critic)",
+        modeCritic: "Denetimli",
         starters: [
-          { t: "💻 Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
-          { t: "🏗️ Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
-          { t: "⚡ Hızlı Soru", s: "Anında kısa ve net yanıt", p: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
-          { t: "📐 Mantık & Hesap", s: "Adım adım doğrulamalı çözüm", p: "Bir API saniyede 250 istek alıyor ve ortalama gecikme 40ms. Little Yasası ile ortalama eşzamanlı bağlantı sayısını hesapla." },
+          { ico: "code", t: "Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
+          { ico: "layers", t: "Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
+          { ico: "zap", t: "Hızlı Soru", s: "Anında kısa ve net yanıt", p: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
+          { ico: "cpu", t: "Mantık & Hesap", s: "Adım adım doğrulamalı çözüm", p: "Bir API saniyede 250 istek alıyor ve ortalama gecikme 40ms. Little Yasası ile ortalama eşzamanlı bağlantı sayısını hesapla." },
         ],
       },
       en: {
@@ -844,19 +936,19 @@
         bearerHint: "If SaaS auth is enabled, enter your Bearer API key:",
         done: "Done",
         noConvs: "No conversations yet.",
-        details: "Details ▾",
+        details: "Details",
         copy: "Copy",
-        copied: "Copied ✓",
+        copied: "Copied",
         thinking: "Selecting optimal AI...",
         providersActive: "providers active",
         modeSingle: "Single Optimal",
         modeSynth: "Multi-AI Synthesis",
         modeCritic: "Critic-Refiner",
         starters: [
-          { t: "💻 Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
-          { t: "🏗️ Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
-          { t: "⚡ Fast Question", s: "Instant concise answer", p: "What are the 3 main differences between TCP and UDP?" },
-          { t: "📐 Math & Logic", s: "Verified step-by-step reasoning", p: "An API handles 250 requests/sec at 40ms average latency. Use Little's Law to find average concurrency." },
+          { ico: "code", t: "Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
+          { ico: "layers", t: "Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
+          { ico: "zap", t: "Fast Question", s: "Instant concise answer", p: "What are the 3 main differences between TCP and UDP?" },
+          { ico: "cpu", t: "Math & Logic", s: "Verified step-by-step reasoning", p: "An API handles 250 requests/sec at 40ms average latency. Use Little's Law to find average concurrency." },
         ],
       },
     };
@@ -864,7 +956,7 @@
     let lang = localStorage.getItem("ai_kernel_lang") || "tr";
     let projects = [];
     let conversations = [];
-    let activeProjectId = null; // null = All Chats
+    let activeProjectId = null;
     let activeConversationId = null;
     let activeMessages = [];
 
@@ -937,7 +1029,9 @@
     function updateModeHint() {
       const strat = document.getElementById("strategySelect").value;
       const el = document.getElementById("modeHint");
-      el.textContent = strat === "auto" ? `✨ ${t("autoActive")}` : `⚙️ ${t("manualMode")} ${strat}`;
+      el.innerHTML = strat === "auto"
+        ? `${ICONS.sparkles}<span>${escapeHtml(t("autoActive"))}</span>`
+        : `${ICONS.sliders}<span>${escapeHtml(t("manualMode"))} ${escapeHtml(strat)}</span>`;
     }
 
     async function loadHealth() {
@@ -965,7 +1059,7 @@
 
       const allItem = document.createElement("div");
       allItem.className = `nav-item ${activeProjectId === null ? "active" : ""}`;
-      allItem.innerHTML = `<span class="nav-item-label">🗂️ ${escapeHtml(t("allChats"))}</span>`;
+      allItem.innerHTML = `<span class="nav-item-label">${ICONS.inbox}<span class="nav-item-text">${escapeHtml(t("allChats"))}</span></span>`;
       allItem.addEventListener("click", () => {
         activeProjectId = null;
         updateProjectChip();
@@ -979,7 +1073,7 @@
         item.className = `nav-item ${activeProjectId === p.project_id ? "active" : ""}`;
         const label = document.createElement("span");
         label.className = "nav-item-label";
-        label.textContent = `📁 ${p.name}`;
+        label.innerHTML = `${ICONS.folder}<span class="nav-item-text">${escapeHtml(p.name)}</span>`;
         label.addEventListener("click", () => {
           activeProjectId = p.project_id;
           updateProjectChip();
@@ -988,7 +1082,7 @@
         });
         const del = document.createElement("button");
         del.className = "nav-del";
-        del.textContent = "×";
+        del.innerHTML = ICONS.x;
         del.addEventListener("click", async (e) => {
           e.stopPropagation();
           await fetch(`/v1/projects/${p.project_id}`, { method: "DELETE", headers: authHeaders() });
@@ -1007,8 +1101,8 @@
       const chip = document.getElementById("activeProjectChip");
       const proj = projects.find((p) => p.project_id === activeProjectId);
       if (proj) {
-        chip.textContent = `📁 ${proj.name}`;
-        chip.style.display = "inline-block";
+        chip.innerHTML = `${ICONS.folder}<span>${escapeHtml(proj.name)}</span>`;
+        chip.style.display = "inline-flex";
       } else {
         chip.style.display = "none";
       }
@@ -1036,11 +1130,11 @@
         item.className = `nav-item ${activeConversationId === c.conversation_id ? "active" : ""}`;
         const label = document.createElement("span");
         label.className = "nav-item-label";
-        label.textContent = `💬 ${c.title}`;
+        label.innerHTML = `${ICONS.chat}<span class="nav-item-text">${escapeHtml(c.title)}</span>`;
         label.addEventListener("click", () => openConversation(c.conversation_id));
         const del = document.createElement("button");
         del.className = "nav-del";
-        del.textContent = "×";
+        del.innerHTML = ICONS.x;
         del.addEventListener("click", async (e) => {
           e.stopPropagation();
           await fetch(`/v1/conversations/${c.conversation_id}`, { method: "DELETE", headers: authHeaders() });
@@ -1089,7 +1183,7 @@
       t("starters").forEach((s) => {
         const card = document.createElement("button");
         card.className = "starter-card";
-        card.innerHTML = `<div class="starter-title">${escapeHtml(s.t)}</div><div class="starter-sub">${escapeHtml(s.s)}</div>`;
+        card.innerHTML = `<div class="starter-head">${ICONS[s.ico] || ""}<span>${escapeHtml(s.t)}</span></div><div class="starter-sub">${escapeHtml(s.s)}</div>`;
         card.addEventListener("click", () => {
           document.getElementById("promptInput").value = s.p;
           sendMessage();
@@ -1115,23 +1209,24 @@
         const latency = msg.latency_ms ? `${Math.round(msg.latency_ms)} ms` : "";
 
         const summary = document.createElement("span");
-        summary.textContent = `✨ ${modeLabel(mode)}${modelsText ? " · " + modelsText : ""}${latency ? " · " + latency : ""}`;
+        summary.className = "meta-summary";
+        summary.innerHTML = `${ICONS.sparkles}<span>${escapeHtml(modeLabel(mode))}${modelsText ? " · " + escapeHtml(modelsText) : ""}${latency ? " · " + escapeHtml(latency) : ""}</span>`;
         meta.appendChild(summary);
 
         const copyBtn = document.createElement("button");
         copyBtn.className = "meta-btn";
-        copyBtn.textContent = t("copy");
+        copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("copy"))}</span>`;
         copyBtn.addEventListener("click", () => {
           navigator.clipboard.writeText(msg.content);
-          copyBtn.textContent = t("copied");
-          setTimeout(() => (copyBtn.textContent = t("copy")), 1400);
+          copyBtn.innerHTML = `${ICONS.check}<span>${escapeHtml(t("copied"))}</span>`;
+          setTimeout(() => { copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("copy"))}</span>`; }, 1400);
         });
         meta.appendChild(copyBtn);
 
         if (decision || msg.task_category) {
           const detBtn = document.createElement("button");
           detBtn.className = "meta-btn";
-          detBtn.textContent = t("details");
+          detBtn.innerHTML = `<span>${escapeHtml(t("details"))}</span>${ICONS.chevron}`;
           const drawer = document.createElement("div");
           drawer.className = "xray-drawer";
 
@@ -1142,7 +1237,7 @@
             scoresHtml = Object.entries(decision.scores)
               .map(([mid, sc]) => {
                 const pct = Math.min(100, Math.max(0, Math.round(Number(sc) * 100)));
-                const star = decision.selected_models.includes(mid) ? " ★" : "";
+                const star = decision.selected_models.includes(mid) ? " •" : "";
                 return `<div class="score-row"><div class="score-head"><span>${escapeHtml(mid)}${star}</span><span>${escapeHtml(sc)}</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
               })
               .join("");
@@ -1180,7 +1275,7 @@
 
       input.value = "";
       sendBtn.disabled = true;
-      sendBtn.textContent = t("sending");
+      sendBtn.querySelector("span").textContent = t("sending");
 
       try {
         if (!activeConversationId) {
@@ -1197,7 +1292,6 @@
           activeConversationId = conv.conversation_id;
         }
 
-        // Optimistically render user bubble + thinking indicator
         activeMessages.push({ role: "user", content });
         activeMessages.push({ role: "assistant", content: t("thinking") });
         renderMessages();
@@ -1211,8 +1305,8 @@
         const data = await mRes.json();
         if (!mRes.ok) throw new Error(`HTTP ${mRes.status}: ${data.detail || "Failed"}`);
 
-        activeMessages.pop(); // remove thinking
-        activeMessages.pop(); // replace optimistic user with persisted
+        activeMessages.pop();
+        activeMessages.pop();
         activeMessages.push(data.user_message);
         const aiMsg = { ...data.assistant_message, _decision: data.decision };
         activeMessages.push(aiMsg);
@@ -1230,7 +1324,7 @@
         errBanner.textContent = e.message || String(e);
       } finally {
         sendBtn.disabled = false;
-        sendBtn.textContent = t("send");
+        sendBtn.querySelector("span").textContent = t("send");
       }
     }
 
@@ -1306,7 +1400,6 @@
       loadAdminKeys();
     }
 
-    // Modal helpers
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
     document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -1316,7 +1409,6 @@
       bg.addEventListener("click", (e) => { if (e.target === bg) bg.classList.remove("open"); });
     });
 
-    // Event wiring
     document.getElementById("newChatBtn").addEventListener("click", startNewChat);
     document.getElementById("menuToggleBtn").addEventListener("click", () => {
       document.getElementById("sidebar").classList.toggle("open");
@@ -1373,7 +1465,6 @@
       });
     });
 
-    // Init
     applyTranslations();
     loadHealth();
     loadProjects();
