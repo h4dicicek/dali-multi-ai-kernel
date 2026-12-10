@@ -1,9 +1,10 @@
-"""Production HTTP middleware: structured JSON access logging and X-Request-ID propagation."""
+"""Production HTTP middleware: JSON access logging, X-Request-ID validation, security headers."""
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -12,6 +13,8 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 logger = logging.getLogger("ai_kernel.access")
+
+_VALID_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -23,20 +26,26 @@ def configure_logging(level: str = "INFO") -> None:
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
-    """Attaches X-Request-ID to every request/response and emits a structured JSON log."""
+    """Validates X-Request-ID, attaches HTTP security headers, and emits structured JSON logs."""
 
     async def dispatch(
         self,
         request: Request,
         call_next: RequestResponseEndpoint,
     ) -> Response:
-        request_id = request.headers.get("X-Request-ID") or uuid4().hex
+        incoming_id = request.headers.get("X-Request-ID", "")
+        request_id = incoming_id if _VALID_REQUEST_ID_RE.match(incoming_id) else uuid4().hex
         request.state.request_id = request_id
         start = time.perf_counter()
 
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+
         response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
 
         log_entry = {
             "timestamp": datetime.now(UTC).isoformat(),

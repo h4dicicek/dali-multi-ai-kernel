@@ -12,7 +12,9 @@ RUN adduser --disabled-password --gecos "" appuser
 COPY pyproject.toml README.md models.json ./
 COPY src ./src
 
-RUN pip install --upgrade pip && pip install .
+RUN pip install --upgrade pip && pip install . \
+    && mkdir -p /app/data \
+    && chown -R appuser:appuser /app/data
 
 USER appuser
 

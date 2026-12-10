@@ -47,7 +47,7 @@ class Message(BaseModel):
     """A single chat message."""
 
     role: Role
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=32_000)
 
 
 class UsageMetrics(BaseModel):
@@ -80,13 +80,13 @@ class RoutingDecision(BaseModel):
 class KernelRequest(BaseModel):
     """Standard request contract entering the kernel."""
 
-    messages: list[Message] = Field(min_length=1)
+    messages: list[Message] = Field(min_length=1, max_length=100)
     strategy: RoutingStrategy = RoutingStrategy.AUTO
     request_id: str = Field(default_factory=lambda: uuid4().hex)
     tenant_id: str | None = None
     user_id: str | None = None
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-    max_tokens: int | None = Field(default=None, gt=0)
+    max_tokens: int | None = Field(default=None, gt=0, le=8192)
 
     @property
     def last_user_message(self) -> str:

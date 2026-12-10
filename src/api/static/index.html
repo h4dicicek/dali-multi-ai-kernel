@@ -829,11 +829,12 @@
     }
 
     function escapeHtml(str) {
-      return str
+      return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function renderMarkdown(text) {
@@ -964,7 +965,8 @@
         for (const [name, state] of Object.entries(data.providers || {})) {
           const pill = document.createElement("span");
           pill.className = "provider-pill";
-          pill.innerHTML = `<span class="dot ${state}"></span>${name}`;
+          const safeState = ["closed", "open", "half_open"].includes(state) ? state : "open";
+          pill.innerHTML = `<span class="dot ${safeState}"></span>${escapeHtml(name)}`;
           bar.appendChild(pill);
         }
         updateProvidersHint();
@@ -985,21 +987,21 @@
 
     function renderDecision(decision) {
       document.getElementById("decisionBadges").innerHTML = `
-        <span class="meta-tag">${t("colCategory").toLowerCase()}: <strong>${decision.task_category}</strong></span>
-        <span class="meta-tag">${t("colStrategy").toLowerCase()}: <strong>${decision.strategy}</strong></span>
-        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">${t("colFallback").toLowerCase()}: <strong>${decision.fallback_used ? t("yes") : t("no")}</strong></span>
+        <span class="meta-tag">${escapeHtml(t("colCategory").toLowerCase())}: <strong>${escapeHtml(decision.task_category)}</strong></span>
+        <span class="meta-tag">${escapeHtml(t("colStrategy").toLowerCase())}: <strong>${escapeHtml(decision.strategy)}</strong></span>
+        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">${escapeHtml(t("colFallback").toLowerCase())}: <strong>${escapeHtml(decision.fallback_used ? t("yes") : t("no"))}</strong></span>
       `;
       document.getElementById("decisionReason").textContent = decision.reason;
 
       const list = document.getElementById("scoreList");
       list.innerHTML = "";
       for (const [modelId, score] of Object.entries(decision.scores || {})) {
-        const pct = Math.min(100, Math.round(score * 100));
+        const pct = Math.min(100, Math.max(0, Math.round(Number(score) * 100)));
         const selected = decision.selected_models.includes(modelId) ? " ★" : "";
         const item = document.createElement("div");
         item.className = "score-item";
         item.innerHTML = `
-          <div class="score-head"><span>${modelId}${selected}</span><span>${score}</span></div>
+          <div class="score-head"><span>${escapeHtml(modelId)}${selected}</span><span>${escapeHtml(score)}</span></div>
           <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
         `;
         list.appendChild(item);
@@ -1068,7 +1070,7 @@
             }
           }
           conversation.push({ role: "assistant", content: fullText });
-          aiMsg.metaEl.innerHTML = `<span class="meta-tag">${modelLabel}</span>`;
+          aiMsg.metaEl.innerHTML = `<span class="meta-tag">${escapeHtml(modelLabel)}</span>`;
         } else {
           const res = await fetch("/v1/orchestrate", {
             method: "POST",
@@ -1085,8 +1087,8 @@
           conversation.push({ role: "assistant", content: data.content });
           aiMsg.bubble.innerHTML = renderMarkdown(data.content);
           aiMsg.metaEl.innerHTML = `
-            <span class="meta-tag">${data.contributing_models.join(", ")}</span>
-            <span class="meta-tag">${data.usage.latency_ms} ms</span>
+            <span class="meta-tag">${escapeHtml(data.contributing_models.join(", "))}</span>
+            <span class="meta-tag">${escapeHtml(data.usage.latency_ms)} ms</span>
             <span class="meta-tag">$${Number(data.usage.estimated_cost_usd).toFixed(5)}</span>
           `;
           const copyBtn = document.createElement("button");
@@ -1129,14 +1131,14 @@
         }
         tbody.innerHTML = data.map((r) => `
           <tr>
-            <td>${(r.created_at || "").replace("T", " ").slice(0, 19)}</td>
-            <td><span class="meta-tag">${r.task_category}</span></td>
-            <td><span class="meta-tag">${r.strategy}</span></td>
-            <td>${r.models}</td>
-            <td>${r.input_tokens} / ${r.output_tokens}</td>
+            <td>${escapeHtml((r.created_at || "").replace("T", " ").slice(0, 19))}</td>
+            <td><span class="meta-tag">${escapeHtml(r.task_category)}</span></td>
+            <td><span class="meta-tag">${escapeHtml(r.strategy)}</span></td>
+            <td>${escapeHtml(r.models)}</td>
+            <td>${Number(r.input_tokens)} / ${Number(r.output_tokens)}</td>
             <td>$${Number(r.estimated_cost_usd).toFixed(5)}</td>
-            <td>${r.latency_ms} ms</td>
-            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${r.fallback_used ? t("yes") : t("no")}</span></td>
+            <td>${Number(r.latency_ms)} ms</td>
+            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${escapeHtml(r.fallback_used ? t("yes") : t("no"))}</span></td>
           </tr>
         `).join("");
       } catch (e) { errEl.textContent = String(e); }
@@ -1154,20 +1156,23 @@
           return;
         }
         if (!data.length) {
-          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${t("noKeys")}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${escapeHtml(t("noKeys"))}</td></tr>`;
           return;
         }
         tbody.innerHTML = data.map((k) => `
           <tr>
-            <td><code>${k.key_id}</code></td>
-            <td>${k.tenant_id}</td>
-            <td>${k.name}</td>
-            <td>${k.rate_limit_per_minute} / min</td>
+            <td><code>${escapeHtml(k.key_id)}</code></td>
+            <td>${escapeHtml(k.tenant_id)}</td>
+            <td>${escapeHtml(k.name)}</td>
+            <td>${Number(k.rate_limit_per_minute)} / min</td>
             <td>${k.monthly_budget_usd != null ? "$" + Number(k.monthly_budget_usd).toFixed(2) : "∞"}</td>
-            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${k.is_active ? t("active") : t("revoked")}</span></td>
-            <td>${k.is_active ? `<button class="btn btn-danger" onclick="revokeKey('${k.key_id}')">${t("revoke")}</button>` : "—"}</td>
+            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${escapeHtml(k.is_active ? t("active") : t("revoked"))}</span></td>
+            <td>${k.is_active ? `<button class="btn btn-danger revoke-key-btn" data-key-id="${escapeHtml(k.key_id)}">${escapeHtml(t("revoke"))}</button>` : "—"}</td>
           </tr>
         `).join("");
+        tbody.querySelectorAll(".revoke-key-btn").forEach((btn) => {
+          btn.addEventListener("click", () => revokeKey(btn.dataset.keyId));
+        });
       } catch (e) { errEl.textContent = String(e); }
     }
 
@@ -1197,7 +1202,7 @@
           errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
           return;
         }
-        banner.innerHTML = `<strong>${t("keyCreated")}</strong><br /><code>${data.api_key}</code>`;
+        banner.innerHTML = `<strong>${escapeHtml(t("keyCreated"))}</strong><br /><code>${escapeHtml(data.api_key)}</code>`;
         banner.style.display = "block";
         document.getElementById("apiKeyInput").value = data.api_key;
         loadKeys();

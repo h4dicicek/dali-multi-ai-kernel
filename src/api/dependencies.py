@@ -36,8 +36,8 @@ def require_tenant(request: Request) -> TenantContext:
         raise HTTPException(status_code=401, detail="Invalid or revoked API key.")
 
     if record.monthly_budget_usd is not None and not request.url.path.startswith("/v1/usage"):
-        summary = store.get_usage_summary(record.tenant_id)
-        if summary.total_cost_usd >= record.monthly_budget_usd:
+        monthly_spend = store.get_monthly_spend_usd(record.tenant_id)
+        if monthly_spend >= record.monthly_budget_usd:
             raise HTTPException(status_code=402, detail="Tenant budget limit exceeded.")
 
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
@@ -57,7 +57,19 @@ def require_tenant(request: Request) -> TenantContext:
 
 
 def require_admin(request: Request) -> None:
-    """Protect admin key-management endpoints with constant-time X-Admin-Key validation."""
+    """Protect admin key-management endpoints with IP rate limiting and constant-time check."""
+    admin_limiter: SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "admin_rate_limiter", None
+    )
+    if admin_limiter is not None:
+        client_ip = request.client.host if request.client else "unknown"
+        allowed, _ = admin_limiter.check_and_record(f"admin:{client_ip}", limit=15)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many admin requests. Try again later.",
+            )
+
     expected: str = getattr(request.app.state, "admin_api_key", "")
     provided = request.headers.get("X-Admin-Key", "")
     if not expected or not secrets.compare_digest(provided, expected):

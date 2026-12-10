@@ -9,4 +9,6 @@ services:
         required: false
     environment:
       - APP_ENV=production
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped

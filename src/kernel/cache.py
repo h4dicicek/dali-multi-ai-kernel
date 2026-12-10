@@ -20,8 +20,9 @@ class TTLResponseCache:
 
     @staticmethod
     def make_key(request: KernelRequest) -> str:
-        """Generate a deterministic cache key for a given KernelRequest."""
+        """Generate a deterministic, tenant-isolated cache key for a KernelRequest."""
         payload = {
+            "tenant_id": request.tenant_id or "anonymous",
             "strategy": request.strategy.value,
             "temperature": request.temperature,
             "max_tokens": request.max_tokens,

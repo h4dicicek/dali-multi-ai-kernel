@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     admin_api_key: str = ""
     database_path: str = "data/saas.db"
     cors_origins: str = "*"
+    expose_docs: bool | None = None
 
     def parsed_cors_origins(self) -> list[str]:
         """Split comma-separated CORS_ORIGINS into a clean list."""

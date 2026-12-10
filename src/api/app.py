@@ -26,12 +26,20 @@ def create_app(
     resolved_settings = settings or Settings()
     configure_logging(resolved_settings.log_level)
 
+    is_prod = resolved_settings.app_env.lower() == "production"
+    show_docs = (
+        (not is_prod) if resolved_settings.expose_docs is None else resolved_settings.expose_docs
+    )
+
     app = FastAPI(
         title="AI Orchestration Kernel API",
         description=(
             "Unified multi-AI API with smart routing, parallel synthesis, and automatic fallback."
         ),
-        version="0.4.0",
+        version="0.4.2",
+        docs_url="/docs" if show_docs else None,
+        redoc_url="/redoc" if show_docs else None,
+        openapi_url="/openapi.json" if show_docs else None,
     )
     app.add_middleware(
         CORSMiddleware,
@@ -45,6 +53,7 @@ def create_app(
     app.state.kernel = kernel or build_kernel_from_settings(resolved_settings)
     app.state.store = store or SaaSStore(db_path=resolved_settings.database_path)
     app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
+    app.state.admin_rate_limiter = SlidingWindowRateLimiter(window_seconds=60.0)
     app.state.auth_enabled = (
         resolved_settings.auth_enabled if auth_enabled is None else auth_enabled
     )

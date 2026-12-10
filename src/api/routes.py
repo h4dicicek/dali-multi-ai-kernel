@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -28,6 +29,8 @@ from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
 from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
 from saas import SaaSStore, TenantKeyRecord, UsageRecord, UsageSummary
+
+logger = logging.getLogger("ai_kernel.api")
 
 router = APIRouter()
 
@@ -125,7 +128,11 @@ async def orchestrate(
     try:
         result = await kernel.execute(kernel_req)
     except (ProviderError, RuntimeError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.warning("Orchestration failed [request_id=%s]: %s", kernel_req.request_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Upstream AI providers are temporarily unavailable.",
+        ) from exc
 
     _log_usage(_get_store(request), effective_tenant, result)
 
@@ -162,7 +169,11 @@ async def chat_completions(
     try:
         result = await kernel.execute(kernel_req)
     except (ProviderError, RuntimeError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.warning("Orchestration failed [request_id=%s]: %s", kernel_req.request_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Upstream AI providers are temporarily unavailable.",
+        ) from exc
 
     _log_usage(_get_store(request), tenant.tenant_id, result)
 

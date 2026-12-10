@@ -45,12 +45,12 @@ class ModelsListResponse(BaseModel):
 class OrchestrateRequest(BaseModel):
     """Native smart orchestration request."""
 
-    messages: list[Message] = Field(min_length=1)
+    messages: list[Message] = Field(min_length=1, max_length=100)
     strategy: RoutingStrategy = RoutingStrategy.AUTO
-    tenant_id: str | None = None
-    user_id: str | None = None
+    tenant_id: str | None = Field(default=None, max_length=64)
+    user_id: str | None = Field(default=None, max_length=64)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-    max_tokens: int | None = Field(default=None, gt=0)
+    max_tokens: int | None = Field(default=None, gt=0, le=8192)
 
 
 class OrchestrateResponse(BaseModel):
@@ -68,7 +68,7 @@ class OrchestrateResponse(BaseModel):
 
 class OpenAIChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=32_000)
 
 
 class OpenAIChatRequest(BaseModel):
@@ -78,12 +78,12 @@ class OpenAIChatRequest(BaseModel):
     'auto:economy', and 'auto:synthesize'.
     """
 
-    model: str = "auto"
-    messages: list[OpenAIChatMessage] = Field(min_length=1)
+    model: str = Field(default="auto", max_length=64)
+    messages: list[OpenAIChatMessage] = Field(min_length=1, max_length=100)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-    max_tokens: int | None = Field(default=None, gt=0)
+    max_tokens: int | None = Field(default=None, gt=0, le=8192)
     stream: bool = False
-    user: str | None = None
+    user: str | None = Field(default=None, max_length=64)
 
 
 class OpenAIChatChoice(BaseModel):
@@ -111,9 +111,9 @@ class OpenAIChatResponse(BaseModel):
 
 
 class CreateAPIKeyRequest(BaseModel):
-    tenant_id: str = Field(min_length=1)
-    name: str = Field(default="default", min_length=1)
-    rate_limit_per_minute: int = Field(default=60, gt=0)
+    tenant_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(default="default", min_length=1, max_length=64)
+    rate_limit_per_minute: int = Field(default=60, gt=0, le=10_000)
     monthly_budget_usd: float | None = Field(default=None, gt=0)
 
 
