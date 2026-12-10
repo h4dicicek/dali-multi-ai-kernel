@@ -162,6 +162,24 @@
       "cost_per_1k_output": 0.00079,
       "speed_score": 0.99,
       "context_window": 128000
+    },
+    {
+      "model_id": "openrouter/free",
+      "provider": "openrouter",
+      "model_name": "openrouter/free",
+      "capabilities": {
+        "coding": 0.86,
+        "reasoning": 0.87,
+        "analysis": 0.86,
+        "creative": 0.85,
+        "fast_qa": 0.88,
+        "math": 0.85,
+        "general": 0.87
+      },
+      "cost_per_1k_input": 0.0,
+      "cost_per_1k_output": 0.0,
+      "speed_score": 0.84,
+      "context_window": 128000
     }
   ]
 }

@@ -140,6 +140,7 @@ def test_factory_uses_mocks_when_no_keys_and_real_providers_when_configured() ->
         gemini_api_key="",
         deepseek_api_key="",
         groq_api_key="",
+        openrouter_api_key="",
     )
     mock_providers = build_providers_from_settings(empty_settings)
     assert all(isinstance(p, MockProvider) for p in mock_providers.values())

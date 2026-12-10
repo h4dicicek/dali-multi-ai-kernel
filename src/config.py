@@ -20,11 +20,13 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     deepseek_api_key: str = ""
     groq_api_key: str = ""
+    openrouter_api_key: str = ""
 
     # Base URLs
     openai_base_url: str = "https://api.openai.com/v1"
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     groq_base_url: str = "https://api.groq.com/openai/v1"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     anthropic_base_url: str = "https://api.anthropic.com"
     gemini_base_url: str = "https://generativelanguage.googleapis.com"
     ollama_base_url: str = ""

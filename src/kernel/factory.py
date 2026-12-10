@@ -60,6 +60,14 @@ def build_providers_from_settings(settings: Settings) -> dict[str, BaseProvider]
             timeout_seconds=timeout,
         )
 
+    if settings.openrouter_api_key:
+        providers["openrouter"] = OpenAICompatibleProvider(
+            name="openrouter",
+            api_key=settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url,
+            timeout_seconds=timeout,
+        )
+
     if not providers and settings.use_mock_when_unconfigured:
         for name in ("openai", "anthropic", "gemini", "deepseek"):
             providers[name] = MockProvider(name=name, latency_ms=2.0)

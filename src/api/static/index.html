@@ -1,113 +1,173 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Orchestration Kernel — SaaS Console</title>
+  <title>AI Orchestration Kernel — Akıllı Çoklu Yapay Zeka</title>
   <style>
     :root {
       --bg: #0b0f19;
-      --panel: #121826;
-      --panel-2: #182135;
-      --border: #24304a;
-      --text: #e6edf7;
-      --muted: #8ea0bd;
+      --panel: #111827;
+      --panel-2: #192234;
+      --border: #25324b;
+      --text: #eef2f9;
+      --muted: #93a4bf;
       --accent: #6366f1;
       --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
+      --user-bubble: #312e81;
+      --ai-bubble: #161f32;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
+
+    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 24px;
+      padding: 12px 22px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
-    .badge {
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(99, 102, 241, 0.18);
-      color: #a5b4fc;
-      border: 1px solid rgba(99, 102, 241, 0.35);
-    }
-    .nav-tabs { display: flex; gap: 6px; }
-    .tab-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
-      padding: 6px 14px;
+    .header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 1rem; }
+    .logo-dot {
+      width: 26px;
+      height: 26px;
       border-radius: 8px;
+      background: linear-gradient(135deg, #6366f1, #22d3ee);
+      display: grid;
+      place-items: center;
       font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab-btn:hover { color: var(--text); background: var(--panel-2); }
-    .tab-btn.active {
-      background: rgba(99, 102, 241, 0.2);
-      border-color: var(--accent);
+      font-weight: 800;
       color: #fff;
     }
-    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .nav-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 13px;
+      border-radius: 7px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .providers-bar { display: flex; gap: 6px; flex-wrap: wrap; }
     .provider-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.75rem;
-      padding: 4px 10px;
+      font-size: 0.74rem;
+      padding: 4px 9px;
       border-radius: 999px;
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--muted);
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
     .dot.open { background: var(--red); }
     .dot.half_open { background: var(--amber); }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-btn.active { background: var(--accent); color: #fff; }
+
+    .icon-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+
+    /* Optional Key Drawer */
+    .key-drawer {
+      display: none;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 22px;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .key-drawer.open { display: flex; }
+
     input[type="text"], input[type="password"], input[type="number"] {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 7px 10px;
+      padding: 8px 11px;
       border-radius: 8px;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
     }
-    input:focus { outline: none; border-color: var(--accent); }
-    .api-key-input { width: 205px; }
-    a.docs-link {
-      color: #a5b4fc;
-      text-decoration: none;
-      font-size: 0.82rem;
-      padding: 6px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
-    a.docs-link:hover { border-color: var(--accent); }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 
-    .container { max-width: 1280px; margin: 22px auto; padding: 0 20px; }
+    /* Main Container */
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 18px auto;
+      padding: 0 20px;
+      flex: 1;
+    }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    .grid-2 {
+    /* Chat Layout */
+    .chat-layout {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1fr 340px;
+      gap: 18px;
+      align-items: start;
     }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 980px) { .chat-layout { grid-template-columns: 1fr; } }
 
     .card {
       background: var(--panel);
@@ -119,70 +179,183 @@
       gap: 14px;
     }
     .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .card h2 {
-      font-size: 0.9rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    .card h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+
+    /* Chat Thread */
+    .chat-card { min-height: 74vh; justify-content: space-between; }
+    .chat-messages {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      max-height: 52vh;
+      padding-right: 4px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
       color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
     }
-    textarea {
-      width: 100%;
-      min-height: 110px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      color: var(--text);
-      padding: 12px;
-      font-family: inherit;
-      font-size: 0.95rem;
-      resize: vertical;
-    }
-    textarea:focus { outline: none; border-color: var(--accent); }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .empty-state h1 { font-size: 1.35rem; color: var(--text); font-weight: 700; }
+    .empty-state p { max-width: 520px; font-size: 0.9rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
     .chip {
       background: var(--panel-2);
       border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.76rem;
-      padding: 4px 10px;
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 7px 13px;
       border-radius: 999px;
       cursor: pointer;
+      transition: all 0.15s;
     }
-    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 
-    .strategies { display: flex; flex-wrap: wrap; gap: 8px; }
-    .strat-btn {
-      background: var(--panel-2);
+    .msg { display: flex; flex-direction: column; gap: 5px; max-width: 88%; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.ai { align-self: flex-start; align-items: flex-start; }
+    .bubble {
+      padding: 12px 15px;
+      border-radius: 14px;
+      font-size: 0.93rem;
+      word-break: break-word;
+    }
+    .msg.user .bubble {
+      background: var(--user-bubble);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-bottom-right-radius: 4px;
+      white-space: pre-wrap;
+    }
+    .msg.ai .bubble {
+      background: var(--ai-bubble);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble pre {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+      font-family: Consolas, "Fira Code", monospace;
+      font-size: 0.83rem;
+    }
+    .bubble code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 0.85em;
+    }
+    .bubble pre code { background: transparent; padding: 0; }
+    .bubble p + p { margin-top: 8px; }
+    .bubble ul { padding-left: 18px; margin: 6px 0; }
+
+    .msg-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .copy-btn {
+      background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.82rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.72rem;
       cursor: pointer;
     }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* Composer */
+    .composer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    .strategies { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; }
+    .strat-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 0.15s;
+    }
+    .strat-btn strong { color: var(--text); font-size: 0.8rem; }
+    .strat-btn span { font-size: 0.7rem; color: var(--muted); }
+    .strat-btn:hover { border-color: var(--accent); }
     .strat-btn.active {
-      background: rgba(99, 102, 241, 0.22);
+      background: var(--accent-soft);
       border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
     }
 
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .input-row { display: flex; gap: 10px; align-items: flex-end; }
+    textarea {
+      flex: 1;
+      min-height: 54px;
+      max-height: 180px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      resize: vertical;
+    }
+    .composer-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .stream-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
     .btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 9px 16px;
+      padding: 10px 18px;
       border-radius: 9px;
       font-weight: 600;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       cursor: pointer;
+      transition: background 0.15s;
     }
     .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary {
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
+      padding: 7px 12px;
+      font-size: 0.8rem;
     }
     .btn-secondary:hover { border-color: var(--accent); background: var(--panel-2); }
     .btn-danger {
@@ -194,32 +367,25 @@
     }
     .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
 
-    .output-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      min-height: 150px;
-      white-space: pre-wrap;
-      font-size: 0.92rem;
-      color: var(--text);
-    }
-    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+    /* Side Inspector */
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; }
     .meta-tag {
       background: var(--panel-2);
       border: 1px solid var(--border);
       padding: 3px 8px;
       border-radius: 6px;
+      color: var(--muted);
     }
+    .meta-tag strong { color: var(--text); }
     .tag-green { color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
     .tag-red { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
     .tag-amber { color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
 
     .score-list { display: flex; flex-direction: column; gap: 8px; }
-    .score-item { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+    .score-item { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; }
     .score-head { display: flex; justify-content: space-between; color: var(--text); }
     .bar-bg {
-      height: 7px;
+      height: 6px;
       background: var(--bg);
       border-radius: 999px;
       overflow: hidden;
@@ -227,34 +393,20 @@
     }
     .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
 
-    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .stat {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .stat-label { font-size: 0.74rem; color: var(--muted); }
-    .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
-    .reason-text { font-size: 0.83rem; color: var(--muted); }
-    .error-text { color: var(--red); font-size: 0.84rem; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .reason-text { font-size: 0.8rem; color: var(--muted); }
+    .error-text { color: #fca5a5; font-size: 0.83rem; }
 
+    /* Tables & Forms */
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
     tr:hover td { background: rgba(255, 255, 255, 0.02); }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 10px;
-      align-items: end;
-    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 0.75rem; color: var(--muted); }
     .key-banner {
@@ -280,93 +432,119 @@
 </head>
 <body>
   <header>
-    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+    <div class="header-left">
       <div class="brand">
+        <div class="logo-dot">AI</div>
         <span>AI Orchestration Kernel</span>
-        <span class="badge">v0.4 SaaS</span>
       </div>
       <nav class="nav-tabs">
-        <button class="tab-btn active" data-tab="playground">Playground</button>
-        <button class="tab-btn" data-tab="history">Usage History</button>
-        <button class="tab-btn" data-tab="admin">Admin Keys</button>
+        <button class="tab-btn active" data-tab="playground" data-i18n="tabChat">Sohbet</button>
+        <button class="tab-btn" data-tab="history" data-i18n="tabHistory">Geçmiş</button>
+        <button class="tab-btn" data-tab="admin" data-i18n="tabAdmin">Yönetici</button>
       </nav>
     </div>
     <div class="header-right">
       <div class="providers-bar" id="providersBar"></div>
-      <input
-        id="apiKeyInput"
-        class="api-key-input"
-        type="password"
-        placeholder="Optional Bearer Key (ak_live_...)"
-      />
-      <a class="docs-link" href="/docs" target="_blank">Swagger Docs</a>
+      <button class="icon-btn" id="toggleKeyBtn" data-i18n="btnApiKey">🔑 API Anahtarı</button>
+      <div class="lang-toggle">
+        <button class="lang-btn active" data-lang="tr">TR</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <a class="icon-btn" href="/docs" target="_blank">API Docs</a>
     </div>
   </header>
 
-  <div class="container">
-    <!-- TAB 1: PLAYGROUND -->
-    <div id="tab-playground" class="tab-panel active">
-      <div class="grid-2">
-        <section class="card">
-          <h2>Playground</h2>
-          <div class="chips">
-            <button class="chip" data-prompt="Debug this Python FastAPI async endpoint and optimize database queries.">Coding / Debug</button>
-            <button class="chip" data-prompt="Design a scalable SaaS architecture and compare microservices vs modular monolith trade-offs.">Architecture</button>
-            <button class="chip" data-prompt="What is the capital of Japan?">Fast QA</button>
-            <button class="chip" data-prompt="Solve the differential equation and show the proof step by step.">Math Proof</button>
-          </div>
-          <textarea id="promptInput" placeholder="Ask anything — the kernel will classify your task and select, synthesize, or critique with the best AI models..."></textarea>
+  <div class="key-drawer" id="keyDrawer">
+    <span data-i18n="bearerHint">SaaS doğrulaması açıksa Bearer anahtarını buraya gir:</span>
+    <input id="apiKeyInput" type="password" style="width:260px;" placeholder="ak_live_..." />
+  </div>
 
-          <div>
-            <div class="stat-label" style="margin-bottom:6px;">Routing Strategy</div>
+  <div class="container">
+    <!-- TAB 1: CHAT PLAYGROUND -->
+    <div id="tab-playground" class="tab-panel active">
+      <div class="chat-layout">
+        <section class="card chat-card">
+          <div class="card-header">
+            <h2 data-i18n="chatTitle">Akıllı Çoklu Yapay Zeka Sohbeti</h2>
+            <button class="btn btn-secondary" id="newChatBtn" data-i18n="btnNewChat">+ Yeni Sohbet</button>
+          </div>
+
+          <div class="chat-messages" id="chatMessages"></div>
+
+          <div class="composer">
             <div class="strategies" id="strategyGroup">
-              <button class="strat-btn active" data-strategy="auto">auto</button>
-              <button class="strat-btn" data-strategy="quality">quality</button>
-              <button class="strat-btn" data-strategy="fast">fast</button>
-              <button class="strat-btn" data-strategy="economy">economy</button>
-              <button class="strat-btn" data-strategy="synthesize">synthesize (multi-AI)</button>
-              <button class="strat-btn" data-strategy="critic">critic (producer + reviewer)</button>
+              <button class="strat-btn active" data-strategy="auto">
+                <strong data-i18n="stratAuto">⚡ Otomatik</strong>
+                <span data-i18n="stratAutoDesc">En dengeli model</span>
+              </button>
+              <button class="strat-btn" data-strategy="quality">
+                <strong data-i18n="stratQuality">🏆 En Yüksek Kalite</strong>
+                <span data-i18n="stratQualityDesc">En güçlü cevap</span>
+              </button>
+              <button class="strat-btn" data-strategy="fast">
+                <strong data-i18n="stratFast">🚀 Hızlı</strong>
+                <span data-i18n="stratFastDesc">Anında yanıt</span>
+              </button>
+              <button class="strat-btn" data-strategy="economy">
+                <strong data-i18n="stratEconomy">💰 Ekonomik</strong>
+                <span data-i18n="stratEconomyDesc">En düşük maliyet</span>
+              </button>
+              <button class="strat-btn" data-strategy="synthesize">
+                <strong data-i18n="stratSynth">🧠 Çoklu Sentez</strong>
+                <span data-i18n="stratSynthDesc">Birden fazla AI</span>
+              </button>
+              <button class="strat-btn" data-strategy="critic">
+                <strong data-i18n="stratCritic">🔍 Denetimli</strong>
+                <span data-i18n="stratCriticDesc">Üret + Doğrula</span>
+              </button>
+            </div>
+
+            <div id="errorBox" class="error-text"></div>
+
+            <div class="input-row">
+              <textarea id="promptInput" rows="2" data-i18n-placeholder="promptPlaceholder" placeholder="Sorunu yaz... (Göndermek için Enter, alt satır için Shift+Enter)"></textarea>
+              <button class="btn" id="sendBtn" data-i18n="btnSend">Gönder</button>
+            </div>
+
+            <div class="composer-footer">
+              <label class="stream-toggle">
+                <input type="checkbox" id="streamCheckbox" />
+                <span data-i18n="streamLabel">Canlı akış modu (SSE Streaming)</span>
+              </label>
+              <span class="reason-text" id="activeProvidersHint"></span>
             </div>
           </div>
-
-          <div class="actions">
-            <button class="btn" id="runBtn">Run Orchestrate</button>
-            <button class="btn btn-secondary" id="streamBtn">Stream SSE (/v1/chat/completions)</button>
-          </div>
-
-          <div id="errorBox" class="error-text"></div>
-          <div class="output-box" id="outputBox">Response will appear here...</div>
-          <div class="meta-row" id="metaRow"></div>
         </section>
 
-        <div style="display:flex; flex-direction:column; gap:20px;">
+        <!-- RIGHT SIDEBAR: ROUTING X-RAY + USAGE -->
+        <div style="display:flex; flex-direction:column; gap:18px;">
           <section class="card">
-            <h2>Routing Decision X-Ray</h2>
+            <h2 data-i18n="xrayTitle">Nasıl Seçildi? (Karar Raporu)</h2>
             <div class="meta-row" id="decisionBadges">
-              <span class="meta-tag">category: —</span>
-              <span class="meta-tag">fallback: —</span>
+              <span class="meta-tag" data-i18n="waitingCategory">kategori: —</span>
+              <span class="meta-tag" data-i18n="waitingFallback">yedek: —</span>
             </div>
-            <p class="reason-text" id="decisionReason">Send a request to inspect how SmartRouter scored every candidate model.</p>
+            <p class="reason-text" id="decisionReason" data-i18n="xrayEmpty">Bir mesaj gönderdiğinde sistemin hangi modeli neden seçtiğini burada göreceksin.</p>
             <div class="score-list" id="scoreList"></div>
           </section>
 
           <section class="card">
-            <h2>Live Usage Summary (/v1/usage)</h2>
+            <h2 data-i18n="usageTitle">Kullanım Özeti</h2>
             <div class="stats-grid">
               <div class="stat">
-                <div class="stat-label">Total Requests</div>
+                <div class="stat-label" data-i18n="statRequests">Toplam İstek</div>
                 <div class="stat-val" id="statReqs">0</div>
               </div>
               <div class="stat">
-                <div class="stat-label">Total Tokens</div>
+                <div class="stat-label" data-i18n="statTokens">Toplam Token</div>
                 <div class="stat-val" id="statTokens">0</div>
               </div>
               <div class="stat">
-                <div class="stat-label">Estimated Cost (USD)</div>
+                <div class="stat-label" data-i18n="statCost">Tahmini Maliyet</div>
                 <div class="stat-val" id="statCost">$0.0000</div>
               </div>
               <div class="stat">
-                <div class="stat-label">Avg Latency</div>
+                <div class="stat-label" data-i18n="statLatency">Ort. Süre</div>
                 <div class="stat-val" id="statLatency">0 ms</div>
               </div>
             </div>
@@ -379,27 +557,25 @@
     <div id="tab-history" class="tab-panel">
       <section class="card">
         <div class="card-header">
-          <h2>Recent Execution History (/v1/usage/history)</h2>
-          <button class="btn btn-secondary" id="refreshHistoryBtn">Refresh</button>
+          <h2 data-i18n="historyTitle">Son İstek Geçmişi</h2>
+          <button class="btn btn-secondary" id="refreshHistoryBtn" data-i18n="btnRefresh">Yenile</button>
         </div>
         <div id="historyError" class="error-text"></div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Time (UTC)</th>
-                <th>Category</th>
-                <th>Strategy</th>
-                <th>Models</th>
-                <th>Tokens (In / Out)</th>
-                <th>Cost (USD)</th>
-                <th>Latency</th>
-                <th>Fallback</th>
+                <th data-i18n="colTime">Zaman (UTC)</th>
+                <th data-i18n="colCategory">Kategori</th>
+                <th data-i18n="colStrategy">Strateji</th>
+                <th data-i18n="colModels">Modeller</th>
+                <th data-i18n="colTokens">Token (Giriş / Çıkış)</th>
+                <th data-i18n="colCost">Maliyet (USD)</th>
+                <th data-i18n="colLatency">Süre</th>
+                <th data-i18n="colFallback">Yedek</th>
               </tr>
             </thead>
-            <tbody id="historyBody">
-              <tr><td colspan="8" style="color:var(--muted);">No requests recorded yet.</td></tr>
-            </tbody>
+            <tbody id="historyBody"></tbody>
           </table>
         </div>
       </section>
@@ -407,65 +583,63 @@
 
     <!-- TAB 3: ADMIN KEYS -->
     <div id="tab-admin" class="tab-panel">
-      <div style="display:flex; flex-direction:column; gap:20px;">
+      <div style="display:flex; flex-direction:column; gap:18px;">
         <section class="card">
           <div class="card-header">
-            <h2>Admin Authentication</h2>
-            <button class="btn btn-secondary" id="loadKeysBtn">Load Keys</button>
+            <h2 data-i18n="adminAuthTitle">Yönetici Girişi</h2>
+            <button class="btn btn-secondary" id="loadKeysBtn" data-i18n="btnLoadKeys">Anahtarları Listele</button>
           </div>
           <div class="form-grid">
             <div class="field">
-              <label for="adminKeyInput">X-Admin-Key (matches ADMIN_API_KEY in .env)</label>
-              <input id="adminKeyInput" type="password" placeholder="Enter your ADMIN_API_KEY" />
+              <label for="adminKeyInput" data-i18n="adminKeyLabel">X-Admin-Key (.env dosyasındaki ADMIN_API_KEY)</label>
+              <input id="adminKeyInput" type="password" placeholder="ADMIN_API_KEY" />
             </div>
           </div>
           <div id="adminError" class="error-text"></div>
         </section>
 
         <section class="card">
-          <h2>Issue New Tenant API Key</h2>
+          <h2 data-i18n="issueKeyTitle">Yeni Kullanıcı (Tenant) API Anahtarı Oluştur</h2>
           <div class="form-grid">
             <div class="field">
-              <label for="newTenantId">Tenant ID</label>
-              <input id="newTenantId" type="text" placeholder="e.g. acme-corp" />
+              <label for="newTenantId" data-i18n="lblTenantId">Kullanıcı / Tenant ID</label>
+              <input id="newTenantId" type="text" placeholder="ornek-sirket" />
             </div>
             <div class="field">
-              <label for="newKeyName">Key Name</label>
+              <label for="newKeyName" data-i18n="lblKeyName">Anahtar Adı</label>
               <input id="newKeyName" type="text" value="default" />
             </div>
             <div class="field">
-              <label for="newRateLimit">Rate Limit (req / min)</label>
+              <label for="newRateLimit" data-i18n="lblRateLimit">Hız Limiti (istek / dk)</label>
               <input id="newRateLimit" type="number" value="60" min="1" />
             </div>
             <div class="field">
-              <label for="newBudget">Monthly Budget USD (optional)</label>
-              <input id="newBudget" type="number" step="0.01" min="0.01" placeholder="No cap" />
+              <label for="newBudget" data-i18n="lblBudget">Aylık Bütçe Limiti USD (opsiyonel)</label>
+              <input id="newBudget" type="number" step="0.01" min="0.01" placeholder="Limitsiz" />
             </div>
             <div class="field">
-              <button class="btn" id="createKeyBtn">Create API Key</button>
+              <button class="btn" id="createKeyBtn" data-i18n="btnCreateKey">Anahtar Oluştur</button>
             </div>
           </div>
           <div id="newKeyBanner" class="key-banner"></div>
         </section>
 
         <section class="card">
-          <h2>Issued API Keys</h2>
+          <h2 data-i18n="issuedKeysTitle">Oluşturulan API Anahtarları</h2>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Key ID</th>
-                  <th>Tenant</th>
-                  <th>Name</th>
-                  <th>Rate Limit</th>
-                  <th>Budget (USD)</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th data-i18n="colKeyId">Key ID</th>
+                  <th data-i18n="colTenant">Tenant</th>
+                  <th data-i18n="colName">Ad</th>
+                  <th data-i18n="colRate">Hız Limiti</th>
+                  <th data-i18n="colBudget">Bütçe</th>
+                  <th data-i18n="colStatus">Durum</th>
+                  <th data-i18n="colAction">İşlem</th>
                 </tr>
               </thead>
-              <tbody id="keysBody">
-                <tr><td colspan="7" style="color:var(--muted);">Enter X-Admin-Key and click "Load Keys".</td></tr>
-              </tbody>
+              <tbody id="keysBody"></tbody>
             </table>
           </div>
         </section>
@@ -474,7 +648,297 @@
   </div>
 
   <script>
+    const I18N = {
+      tr: {
+        tabChat: "Sohbet",
+        tabHistory: "Geçmiş",
+        tabAdmin: "Yönetici",
+        btnApiKey: "🔑 API Anahtarı",
+        bearerHint: "SaaS doğrulaması açıksa Bearer anahtarını buraya gir:",
+        chatTitle: "Akıllı Çoklu Yapay Zeka Sohbeti",
+        btnNewChat: "+ Yeni Sohbet",
+        welcomeTitle: "Hangi yapay zekayı seçeceğini düşünme.",
+        welcomeDesc: "Sorunu yaz; sistem görevi analiz edip en uygun modeli seçsin, gerekirse birden fazla yapay zekayı birleştirip sana en iyi cevabı sunsun.",
+        promptPlaceholder: "Sorunu yaz... (Göndermek için Enter, alt satır için Shift+Enter)",
+        btnSend: "Gönder",
+        btnSending: "Yanıtlanıyor...",
+        streamLabel: "Canlı akış modu (SSE Streaming)",
+        stratAuto: "⚡ Otomatik",
+        stratAutoDesc: "En dengeli model",
+        stratQuality: "🏆 En Yüksek Kalite",
+        stratQualityDesc: "En güçlü cevap",
+        stratFast: "🚀 Hızlı",
+        stratFastDesc: "Anında yanıt",
+        stratEconomy: "💰 Ekonomik",
+        stratEconomyDesc: "En düşük maliyet",
+        stratSynth: "🧠 Çoklu Sentez",
+        stratSynthDesc: "Birden fazla AI",
+        stratCritic: "🔍 Denetimli",
+        stratCriticDesc: "Üret + Doğrula",
+        xrayTitle: "Nasıl Seçildi? (Karar Raporu)",
+        xrayEmpty: "Bir mesaj gönderdiğinde sistemin hangi modeli neden seçtiğini burada göreceksin.",
+        waitingCategory: "kategori: —",
+        waitingFallback: "yedek: —",
+        usageTitle: "Kullanım Özeti",
+        statRequests: "Toplam İstek",
+        statTokens: "Toplam Token",
+        statCost: "Tahmini Maliyet",
+        statLatency: "Ort. Süre",
+        historyTitle: "Son İstek Geçmişi",
+        btnRefresh: "Yenile",
+        colTime: "Zaman (UTC)",
+        colCategory: "Kategori",
+        colStrategy: "Strateji",
+        colModels: "Modeller",
+        colTokens: "Token (Giriş / Çıkış)",
+        colCost: "Maliyet (USD)",
+        colLatency: "Süre",
+        colFallback: "Yedek",
+        noHistory: "Henüz kayıtlı istek yok.",
+        adminAuthTitle: "Yönetici Girişi",
+        btnLoadKeys: "Anahtarları Listele",
+        adminKeyLabel: "X-Admin-Key (.env dosyasındaki ADMIN_API_KEY)",
+        issueKeyTitle: "Yeni Kullanıcı (Tenant) API Anahtarı Oluştur",
+        lblTenantId: "Kullanıcı / Tenant ID",
+        lblKeyName: "Anahtar Adı",
+        lblRateLimit: "Hız Limiti (istek / dk)",
+        lblBudget: "Aylık Bütçe Limiti USD (opsiyonel)",
+        btnCreateKey: "Anahtar Oluştur",
+        issuedKeysTitle: "Oluşturulan API Anahtarları",
+        colKeyId: "Key ID",
+        colTenant: "Tenant",
+        colName: "Ad",
+        colRate: "Hız Limiti",
+        colBudget: "Bütçe",
+        colStatus: "Durum",
+        colAction: "İşlem",
+        keysPrompt: "X-Admin-Key girip 'Anahtarları Listele' butonuna bas.",
+        noKeys: "Henüz API anahtarı oluşturulmadı.",
+        active: "aktif",
+        revoked: "iptal",
+        revoke: "İptal Et",
+        yes: "evet",
+        no: "hayır",
+        copy: "Kopyala",
+        copied: "Kopyalandı ✓",
+        thinking: "Düşünüyor...",
+        keyCreated: "Anahtar oluşturuldu! Hemen kopyala (sadece 1 kez gösterilir):",
+        errEmptyPrompt: "Lütfen bir mesaj yaz.",
+        errTenantRequired: "Tenant ID zorunludur.",
+        activeProviders: "Aktif sağlayıcılar:",
+        examples: [
+          { label: "💻 Python Kod & Hata Ayıklama", text: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Örnek kodla anlat." },
+          { label: "🏗️ Mimari Karşılaştırma", text: "Yeni bir SaaS projesi için monolitik mimari mi yoksa mikroservis mi seçmeliyim? Artı ve eksilerini özetle." },
+          { label: "⚡ Hızlı Bilgi", text: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
+          { label: "📐 Matematik & Mantık", text: "Bir sunucuda saniyede 250 istek geliyor ve ortalama yanıt süresi 40ms. Eşzamanlı bağlantı sayısını Little Yasası ile hesapla." },
+        ],
+      },
+      en: {
+        tabChat: "Chat",
+        tabHistory: "History",
+        tabAdmin: "Admin",
+        btnApiKey: "🔑 API Key",
+        bearerHint: "If SaaS auth is enabled, enter your Bearer API key here:",
+        chatTitle: "Smart Multi-AI Chat",
+        btnNewChat: "+ New Chat",
+        welcomeTitle: "Don't guess which AI to use.",
+        welcomeDesc: "Ask anything — the kernel classifies your task, routes to the best model, or synthesizes multiple AI providers automatically.",
+        promptPlaceholder: "Ask anything... (Enter to send, Shift+Enter for new line)",
+        btnSend: "Send",
+        btnSending: "Thinking...",
+        streamLabel: "Live streaming mode (SSE)",
+        stratAuto: "⚡ Auto",
+        stratAutoDesc: "Balanced pick",
+        stratQuality: "🏆 Quality",
+        stratQualityDesc: "Strongest answer",
+        stratFast: "🚀 Fast",
+        stratFastDesc: "Lowest latency",
+        stratEconomy: "💰 Economy",
+        stratEconomyDesc: "Lowest cost",
+        stratSynth: "🧠 Synthesize",
+        stratSynthDesc: "Multi-AI merge",
+        stratCritic: "🔍 Critic",
+        stratCriticDesc: "Draft + Review",
+        xrayTitle: "Routing Decision X-Ray",
+        xrayEmpty: "Send a message to see how the kernel scored and picked the best model(s).",
+        waitingCategory: "category: —",
+        waitingFallback: "fallback: —",
+        usageTitle: "Usage Summary",
+        statRequests: "Total Requests",
+        statTokens: "Total Tokens",
+        statCost: "Est. Cost",
+        statLatency: "Avg Latency",
+        historyTitle: "Recent Execution History",
+        btnRefresh: "Refresh",
+        colTime: "Time (UTC)",
+        colCategory: "Category",
+        colStrategy: "Strategy",
+        colModels: "Models",
+        colTokens: "Tokens (In / Out)",
+        colCost: "Cost (USD)",
+        colLatency: "Latency",
+        colFallback: "Fallback",
+        noHistory: "No requests recorded yet.",
+        adminAuthTitle: "Admin Authentication",
+        btnLoadKeys: "Load Keys",
+        adminKeyLabel: "X-Admin-Key (matches ADMIN_API_KEY in .env)",
+        issueKeyTitle: "Issue New Tenant API Key",
+        lblTenantId: "Tenant ID",
+        lblKeyName: "Key Name",
+        lblRateLimit: "Rate Limit (req / min)",
+        lblBudget: "Monthly Budget USD (optional)",
+        btnCreateKey: "Create API Key",
+        issuedKeysTitle: "Issued API Keys",
+        colKeyId: "Key ID",
+        colTenant: "Tenant",
+        colName: "Name",
+        colRate: "Rate Limit",
+        colBudget: "Budget",
+        colStatus: "Status",
+        colAction: "Action",
+        keysPrompt: "Enter X-Admin-Key and click 'Load Keys'.",
+        noKeys: "No API keys issued yet.",
+        active: "active",
+        revoked: "revoked",
+        revoke: "Revoke",
+        yes: "yes",
+        no: "no",
+        copy: "Copy",
+        copied: "Copied ✓",
+        thinking: "Thinking...",
+        keyCreated: "Key created! Copy now (shown only once):",
+        errEmptyPrompt: "Please enter a message.",
+        errTenantRequired: "Tenant ID is required.",
+        activeProviders: "Active providers:",
+        examples: [
+          { label: "💻 Python & FastAPI", text: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
+          { label: "🏗️ SaaS Architecture", text: "Compare modular monolith vs microservices for an early-stage SaaS product." },
+          { label: "⚡ Fast QA", text: "What are the 3 main differences between TCP and UDP?" },
+          { label: "📐 Math & Logic", text: "A server handles 250 requests/sec with 40ms average latency. Use Little's Law to find average concurrency." },
+        ],
+      },
+    };
+
+    let lang = localStorage.getItem("ai_kernel_lang") || "tr";
     let selectedStrategy = "auto";
+    let conversation = []; // [{ role: "user"|"assistant", content: "..." }]
+    let activeProviderNames = [];
+
+    function t(key) {
+      return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderMarkdown(text) {
+      const codeBlocks = [];
+      let safe = escapeHtml(text || "");
+      safe = safe.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${code}</code></pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+      safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/^\s*[-*]\s+(.+)$/gm, "<li>$1</li>");
+      safe = safe.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
+      safe = safe.replace(/<\/ul>\s*<ul>/g, "");
+      safe = safe
+        .split(/\n{2,}/)
+        .map((p) => (p.startsWith("<ul>") || p.startsWith("@@CODEBLOCK_") ? p : `<p>${p.replace(/\n/g, "<br />")}</p>`))
+        .join("");
+      codeBlocks.forEach((html, idx) => {
+        safe = safe.replace(`@@CODEBLOCK_${idx}@@`, html);
+      });
+      return safe;
+    }
+
+    function applyTranslations() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const k = el.getAttribute("data-i18n-placeholder");
+        if (I18N[lang][k]) el.placeholder = I18N[lang][k];
+      });
+      document.querySelectorAll(".lang-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lang === lang);
+      });
+      if (conversation.length === 0) renderEmptyState();
+      updateProvidersHint();
+    }
+
+    function updateProvidersHint() {
+      const el = document.getElementById("activeProvidersHint");
+      if (activeProviderNames.length) {
+        el.textContent = `${t("activeProviders")} ${activeProviderNames.join(", ")}`;
+      }
+    }
+
+    function renderEmptyState() {
+      const box = document.getElementById("chatMessages");
+      const chipsHtml = t("examples")
+        .map((ex, i) => `<button class="chip" data-ex-idx="${i}">${ex.label}</button>`)
+        .join("");
+      box.innerHTML = `
+        <div class="empty-state">
+          <h1>${t("welcomeTitle")}</h1>
+          <p>${t("welcomeDesc")}</p>
+          <div class="chips">${chipsHtml}</div>
+        </div>
+      `;
+      box.querySelectorAll(".chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const ex = t("examples")[Number(chip.dataset.exIdx)];
+          document.getElementById("promptInput").value = ex.text;
+          document.getElementById("promptInput").focus();
+        });
+      });
+    }
+
+    function appendMessage(role, content, meta = null) {
+      const box = document.getElementById("chatMessages");
+      const empty = box.querySelector(".empty-state");
+      if (empty) empty.remove();
+
+      const wrapper = document.createElement("div");
+      wrapper.className = `msg ${role === "user" ? "user" : "ai"}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.innerHTML = role === "user" ? escapeHtml(content) : renderMarkdown(content);
+      wrapper.appendChild(bubble);
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "msg-meta";
+      if (meta) {
+        metaEl.innerHTML = meta;
+      }
+      if (role === "assistant" && content) {
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "copy-btn";
+        copyBtn.textContent = t("copy");
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(content);
+          copyBtn.textContent = t("copied");
+          setTimeout(() => (copyBtn.textContent = t("copy")), 1500);
+        };
+        metaEl.appendChild(copyBtn);
+      }
+      if (metaEl.childNodes.length) wrapper.appendChild(metaEl);
+
+      box.appendChild(wrapper);
+      box.scrollTop = box.scrollHeight;
+      return { wrapper, bubble, metaEl };
+    }
 
     function authHeaders() {
       const headers = { "Content-Type": "application/json" };
@@ -496,12 +960,14 @@
         const data = await res.json();
         const bar = document.getElementById("providersBar");
         bar.innerHTML = "";
+        activeProviderNames = Object.keys(data.providers || {});
         for (const [name, state] of Object.entries(data.providers || {})) {
           const pill = document.createElement("span");
           pill.className = "provider-pill";
           pill.innerHTML = `<span class="dot ${state}"></span>${name}`;
           bar.appendChild(pill);
         }
+        updateProvidersHint();
       } catch (e) { console.error(e); }
     }
 
@@ -517,129 +983,11 @@
       } catch (e) { console.error(e); }
     }
 
-    async function loadHistory() {
-      const errEl = document.getElementById("historyError");
-      const tbody = document.getElementById("historyBody");
-      errEl.textContent = "";
-      try {
-        const res = await fetch("/v1/usage/history?limit=50", { headers: authHeaders() });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Failed to load history"}`;
-          return;
-        }
-        if (!data.length) {
-          tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">No requests recorded yet.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = data.map((r) => `
-          <tr>
-            <td>${(r.created_at || "").replace("T", " ").slice(0, 19)}</td>
-            <td><span class="meta-tag">${r.task_category}</span></td>
-            <td><span class="meta-tag">${r.strategy}</span></td>
-            <td>${r.models}</td>
-            <td>${r.input_tokens} / ${r.output_tokens}</td>
-            <td>$${Number(r.estimated_cost_usd).toFixed(5)}</td>
-            <td>${r.latency_ms} ms</td>
-            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${r.fallback_used ? "yes" : "no"}</span></td>
-          </tr>
-        `).join("");
-      } catch (e) {
-        errEl.textContent = String(e);
-      }
-    }
-
-    async function loadKeys() {
-      const errEl = document.getElementById("adminError");
-      const tbody = document.getElementById("keysBody");
-      errEl.textContent = "";
-      try {
-        const res = await fetch("/v1/admin/keys", { headers: adminHeaders() });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Unauthorized"}`;
-          return;
-        }
-        if (!data.length) {
-          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No API keys issued yet.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = data.map((k) => `
-          <tr>
-            <td><code>${k.key_id}</code></td>
-            <td>${k.tenant_id}</td>
-            <td>${k.name}</td>
-            <td>${k.rate_limit_per_minute} / min</td>
-            <td>${k.monthly_budget_usd != null ? "$" + Number(k.monthly_budget_usd).toFixed(2) : "∞"}</td>
-            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${k.is_active ? "active" : "revoked"}</span></td>
-            <td>${k.is_active ? `<button class="btn btn-danger" onclick="revokeKey('${k.key_id}')">Revoke</button>` : "—"}</td>
-          </tr>
-        `).join("");
-      } catch (e) {
-        errEl.textContent = String(e);
-      }
-    }
-
-    async function createKey() {
-      const errEl = document.getElementById("adminError");
-      const banner = document.getElementById("newKeyBanner");
-      errEl.textContent = "";
-      banner.style.display = "none";
-
-      const tenantId = document.getElementById("newTenantId").value.trim();
-      const name = document.getElementById("newKeyName").value.trim() || "default";
-      const rateLimit = parseInt(document.getElementById("newRateLimit").value, 10) || 60;
-      const budgetRaw = document.getElementById("newBudget").value.trim();
-      if (!tenantId) { errEl.textContent = "Tenant ID is required."; return; }
-
-      const body = { tenant_id: tenantId, name, rate_limit_per_minute: rateLimit };
-      if (budgetRaw) body.monthly_budget_usd = parseFloat(budgetRaw);
-
-      try {
-        const res = await fetch("/v1/admin/keys", {
-          method: "POST",
-          headers: adminHeaders(),
-          body: JSON.stringify(body),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Failed to create key"}`;
-          return;
-        }
-        banner.innerHTML = `<strong>Key created! Copy now (shown once):</strong><br /><code>${data.api_key}</code>`;
-        banner.style.display = "block";
-        document.getElementById("apiKeyInput").value = data.api_key;
-        loadKeys();
-      } catch (e) {
-        errEl.textContent = String(e);
-      }
-    }
-
-    async function revokeKey(keyId) {
-      const errEl = document.getElementById("adminError");
-      errEl.textContent = "";
-      try {
-        const res = await fetch(`/v1/admin/keys/${keyId}`, {
-          method: "DELETE",
-          headers: adminHeaders(),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Revoke failed"}`;
-          return;
-        }
-        loadKeys();
-      } catch (e) {
-        errEl.textContent = String(e);
-      }
-    }
-    window.revokeKey = revokeKey;
-
     function renderDecision(decision) {
       document.getElementById("decisionBadges").innerHTML = `
-        <span class="meta-tag">category: <strong>${decision.task_category}</strong></span>
-        <span class="meta-tag">strategy: <strong>${decision.strategy}</strong></span>
-        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">fallback: <strong>${decision.fallback_used ? "yes" : "no"}</strong></span>
+        <span class="meta-tag">${t("colCategory").toLowerCase()}: <strong>${decision.task_category}</strong></span>
+        <span class="meta-tag">${t("colStrategy").toLowerCase()}: <strong>${decision.strategy}</strong></span>
+        <span class="meta-tag ${decision.fallback_used ? "tag-amber" : "tag-green"}">${t("colFallback").toLowerCase()}: <strong>${decision.fallback_used ? t("yes") : t("no")}</strong></span>
       `;
       document.getElementById("decisionReason").textContent = decision.reason;
 
@@ -658,97 +1006,223 @@
       }
     }
 
-    async function runOrchestrate() {
-      const prompt = document.getElementById("promptInput").value.trim();
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const prompt = input.value.trim();
       const errBox = document.getElementById("errorBox");
-      const outBox = document.getElementById("outputBox");
+      const sendBtn = document.getElementById("sendBtn");
       errBox.textContent = "";
-      if (!prompt) { errBox.textContent = "Please enter a prompt."; return; }
+      if (!prompt) { errBox.textContent = t("errEmptyPrompt"); return; }
 
-      outBox.textContent = "Orchestrating...";
+      input.value = "";
+      conversation.push({ role: "user", content: prompt });
+      appendMessage("user", prompt);
+
+      const useStream = document.getElementById("streamCheckbox").checked;
+      sendBtn.disabled = true;
+      sendBtn.textContent = t("btnSending");
+
+      const aiMsg = appendMessage("assistant", t("thinking"));
+
       try {
-        const res = await fetch("/v1/orchestrate", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({
-            messages: [{ role: "user", content: prompt }],
-            strategy: selectedStrategy,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errBox.textContent = `HTTP ${res.status}: ${data.detail || "Request failed"}`;
-          outBox.textContent = "";
-          return;
+        if (useStream) {
+          const res = await fetch("/v1/chat/completions", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({
+              model: `auto:${selectedStrategy}`,
+              stream: true,
+              messages: conversation,
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(`HTTP ${res.status}: ${err.detail || "Stream failed"}`);
+          }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let fullText = "";
+          let modelLabel = "";
+          aiMsg.bubble.textContent = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const raw = line.slice(6).trim();
+              if (raw === "[DONE]") continue;
+              const chunk = JSON.parse(raw);
+              modelLabel = chunk.model || modelLabel;
+              const delta = chunk.choices?.[0]?.delta?.content;
+              if (delta) {
+                fullText += delta;
+                aiMsg.bubble.innerHTML = renderMarkdown(fullText);
+                const box = document.getElementById("chatMessages");
+                box.scrollTop = box.scrollHeight;
+              }
+            }
+          }
+          conversation.push({ role: "assistant", content: fullText });
+          aiMsg.metaEl.innerHTML = `<span class="meta-tag">${modelLabel}</span>`;
+        } else {
+          const res = await fetch("/v1/orchestrate", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({
+              messages: conversation,
+              strategy: selectedStrategy,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${data.detail || "Request failed"}`);
+          }
+          conversation.push({ role: "assistant", content: data.content });
+          aiMsg.bubble.innerHTML = renderMarkdown(data.content);
+          aiMsg.metaEl.innerHTML = `
+            <span class="meta-tag">${data.contributing_models.join(", ")}</span>
+            <span class="meta-tag">${data.usage.latency_ms} ms</span>
+            <span class="meta-tag">$${Number(data.usage.estimated_cost_usd).toFixed(5)}</span>
+          `;
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "copy-btn";
+          copyBtn.textContent = t("copy");
+          copyBtn.onclick = () => {
+            navigator.clipboard.writeText(data.content);
+            copyBtn.textContent = t("copied");
+            setTimeout(() => (copyBtn.textContent = t("copy")), 1500);
+          };
+          aiMsg.metaEl.appendChild(copyBtn);
+          renderDecision(data.decision);
         }
-        outBox.textContent = data.content;
-        renderDecision(data.decision);
-        document.getElementById("metaRow").innerHTML = `
-          <span class="meta-tag">models: ${data.contributing_models.join(", ")}</span>
-          <span class="meta-tag">tokens: ${data.usage.input_tokens} in / ${data.usage.output_tokens} out</span>
-          <span class="meta-tag">cost: $${Number(data.usage.estimated_cost_usd).toFixed(5)}</span>
-          <span class="meta-tag">latency: ${data.usage.latency_ms} ms</span>
-        `;
         loadUsage();
         loadHealth();
       } catch (e) {
-        errBox.textContent = String(e);
+        aiMsg.wrapper.remove();
+        conversation.pop();
+        errBox.textContent = e.message || String(e);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = t("btnSend");
       }
     }
 
-    async function runStream() {
-      const prompt = document.getElementById("promptInput").value.trim();
-      const errBox = document.getElementById("errorBox");
-      const outBox = document.getElementById("outputBox");
-      errBox.textContent = "";
-      if (!prompt) { errBox.textContent = "Please enter a prompt."; return; }
-
-      outBox.textContent = "";
+    async function loadHistory() {
+      const errEl = document.getElementById("historyError");
+      const tbody = document.getElementById("historyBody");
+      errEl.textContent = "";
       try {
-        const res = await fetch("/v1/chat/completions", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({
-            model: `auto:${selectedStrategy}`,
-            stream: true,
-            messages: [{ role: "user", content: prompt }],
-          }),
-        });
+        const res = await fetch("/v1/usage/history?limit=50", { headers: authHeaders() });
+        const data = await res.json();
         if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          errBox.textContent = `HTTP ${res.status}: ${err.detail || "Stream failed"}`;
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
           return;
         }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let modelLabel = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            const raw = line.slice(6).trim();
-            if (raw === "[DONE]") continue;
-            const chunk = JSON.parse(raw);
-            modelLabel = chunk.model || modelLabel;
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (delta) outBox.textContent += delta;
-          }
+        if (!data.length) {
+          tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">${t("noHistory")}</td></tr>`;
+          return;
         }
-        document.getElementById("metaRow").innerHTML = `
-          <span class="meta-tag">streamed from: ${modelLabel}</span>
-        `;
-        loadUsage();
-      } catch (e) {
-        errBox.textContent = String(e);
-      }
+        tbody.innerHTML = data.map((r) => `
+          <tr>
+            <td>${(r.created_at || "").replace("T", " ").slice(0, 19)}</td>
+            <td><span class="meta-tag">${r.task_category}</span></td>
+            <td><span class="meta-tag">${r.strategy}</span></td>
+            <td>${r.models}</td>
+            <td>${r.input_tokens} / ${r.output_tokens}</td>
+            <td>$${Number(r.estimated_cost_usd).toFixed(5)}</td>
+            <td>${r.latency_ms} ms</td>
+            <td><span class="meta-tag ${r.fallback_used ? "tag-amber" : "tag-green"}">${r.fallback_used ? t("yes") : t("no")}</span></td>
+          </tr>
+        `).join("");
+      } catch (e) { errEl.textContent = String(e); }
     }
 
+    async function loadKeys() {
+      const errEl = document.getElementById("adminError");
+      const tbody = document.getElementById("keysBody");
+      errEl.textContent = "";
+      try {
+        const res = await fetch("/v1/admin/keys", { headers: adminHeaders() });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Unauthorized"}`;
+          return;
+        }
+        if (!data.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${t("noKeys")}</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = data.map((k) => `
+          <tr>
+            <td><code>${k.key_id}</code></td>
+            <td>${k.tenant_id}</td>
+            <td>${k.name}</td>
+            <td>${k.rate_limit_per_minute} / min</td>
+            <td>${k.monthly_budget_usd != null ? "$" + Number(k.monthly_budget_usd).toFixed(2) : "∞"}</td>
+            <td><span class="meta-tag ${k.is_active ? "tag-green" : "tag-red"}">${k.is_active ? t("active") : t("revoked")}</span></td>
+            <td>${k.is_active ? `<button class="btn btn-danger" onclick="revokeKey('${k.key_id}')">${t("revoke")}</button>` : "—"}</td>
+          </tr>
+        `).join("");
+      } catch (e) { errEl.textContent = String(e); }
+    }
+
+    async function createKey() {
+      const errEl = document.getElementById("adminError");
+      const banner = document.getElementById("newKeyBanner");
+      errEl.textContent = "";
+      banner.style.display = "none";
+
+      const tenantId = document.getElementById("newTenantId").value.trim();
+      const name = document.getElementById("newKeyName").value.trim() || "default";
+      const rateLimit = parseInt(document.getElementById("newRateLimit").value, 10) || 60;
+      const budgetRaw = document.getElementById("newBudget").value.trim();
+      if (!tenantId) { errEl.textContent = t("errTenantRequired"); return; }
+
+      const body = { tenant_id: tenantId, name, rate_limit_per_minute: rateLimit };
+      if (budgetRaw) body.monthly_budget_usd = parseFloat(budgetRaw);
+
+      try {
+        const res = await fetch("/v1/admin/keys", {
+          method: "POST",
+          headers: adminHeaders(),
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
+          return;
+        }
+        banner.innerHTML = `<strong>${t("keyCreated")}</strong><br /><code>${data.api_key}</code>`;
+        banner.style.display = "block";
+        document.getElementById("apiKeyInput").value = data.api_key;
+        loadKeys();
+      } catch (e) { errEl.textContent = String(e); }
+    }
+
+    async function revokeKey(keyId) {
+      const errEl = document.getElementById("adminError");
+      errEl.textContent = "";
+      try {
+        const res = await fetch(`/v1/admin/keys/${keyId}`, {
+          method: "DELETE",
+          headers: adminHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = `HTTP ${res.status}: ${data.detail || "Error"}`;
+          return;
+        }
+        loadKeys();
+      } catch (e) { errEl.textContent = String(e); }
+    }
+    window.revokeKey = revokeKey;
+
+    // Event bindings
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -767,18 +1241,37 @@
       });
     });
 
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        document.getElementById("promptInput").value = chip.dataset.prompt;
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        lang = btn.dataset.lang;
+        localStorage.setItem("ai_kernel_lang", lang);
+        applyTranslations();
       });
     });
 
-    document.getElementById("runBtn").addEventListener("click", runOrchestrate);
-    document.getElementById("streamBtn").addEventListener("click", runStream);
+    document.getElementById("toggleKeyBtn").addEventListener("click", () => {
+      document.getElementById("keyDrawer").classList.toggle("open");
+    });
+
+    document.getElementById("newChatBtn").addEventListener("click", () => {
+      conversation = [];
+      renderEmptyState();
+    });
+
+    document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    document.getElementById("promptInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
     document.getElementById("refreshHistoryBtn").addEventListener("click", loadHistory);
     document.getElementById("loadKeysBtn").addEventListener("click", loadKeys);
     document.getElementById("createKeyBtn").addEventListener("click", createKey);
 
+    document.getElementById("keysBody").innerHTML = `<tr><td colspan="7" style="color:var(--muted);">${t("keysPrompt")}</td></tr>`;
+    applyTranslations();
     loadHealth();
     loadUsage();
   </script>
