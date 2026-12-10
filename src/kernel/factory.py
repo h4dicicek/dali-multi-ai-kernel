@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from config import Settings
+from kernel.cache import TTLResponseCache
 from kernel.orchestrator import AIKernel
 from kernel.providers import (
     AnthropicProvider,
@@ -72,4 +73,4 @@ def build_kernel_from_settings(settings: Settings | None = None) -> AIKernel:
     providers = build_providers_from_settings(resolved)
     catalog_path = Path(resolved.models_catalog_path)
     registry = create_default_registry(catalog_path if catalog_path.is_file() else None)
-    return AIKernel(providers=providers, registry=registry)
+    return AIKernel(providers=providers, registry=registry, cache=TTLResponseCache())

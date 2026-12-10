@@ -13,6 +13,7 @@ STRATEGY_WEIGHTS: dict[RoutingStrategy, tuple[float, float, float]] = {
     RoutingStrategy.FAST: (0.25, 0.65, 0.10),
     RoutingStrategy.ECONOMY: (0.30, 0.15, 0.55),
     RoutingStrategy.SYNTHESIZE: (0.85, 0.08, 0.07),
+    RoutingStrategy.CRITIC: (0.88, 0.06, 0.06),
 }
 
 
@@ -63,7 +64,7 @@ class SmartRouter:
         ranked = sorted(scored_pairs, key=lambda item: item[1], reverse=True)
         scores = {profile.model_id: score for profile, score in ranked}
 
-        if request.strategy == RoutingStrategy.SYNTHESIZE:
+        if request.strategy in (RoutingStrategy.SYNTHESIZE, RoutingStrategy.CRITIC):
             selected_models: list[str] = []
             seen_providers: set[str] = set()
             for profile, _ in ranked:

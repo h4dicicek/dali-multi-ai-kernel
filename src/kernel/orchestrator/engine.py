@@ -1,10 +1,11 @@
-"""Main AI Orchestration Kernel: routing, parallel synthesis, and fallback."""
+"""Main AI Orchestration Kernel: routing, synthesis, critic-refiner, cache, and fallback."""
 
 from __future__ import annotations
 
 import asyncio
 import time
 
+from kernel.cache import TTLResponseCache
 from kernel.orchestrator.synthesizer import ResponseSynthesizer
 from kernel.providers import BaseProvider, ProviderError, ProviderResult
 from kernel.registry import CircuitBreaker, ModelRegistry, create_default_registry
@@ -13,7 +14,7 @@ from kernel.types import KernelRequest, KernelResponse, RoutingStrategy
 
 
 class AIKernel:
-    """Core orchestration engine uniting routing, synthesis, and fault tolerance."""
+    """Core orchestration engine uniting routing, synthesis, critic-refiner, cache, and fallback."""
 
     def __init__(
         self,
@@ -22,6 +23,7 @@ class AIKernel:
         circuit_breaker: CircuitBreaker | None = None,
         router: SmartRouter | None = None,
         synthesizer: ResponseSynthesizer | None = None,
+        cache: TTLResponseCache | None = None,
     ) -> None:
         self.providers = providers
         self.registry = registry or create_default_registry()
@@ -31,6 +33,7 @@ class AIKernel:
             circuit_breaker=self.circuit_breaker,
         )
         self.synthesizer = synthesizer or ResponseSynthesizer()
+        self.cache = cache
 
     async def _call_model(self, model_id: str, request: KernelRequest) -> ProviderResult:
         """Invoke a single model by model_id and update circuit breaker state."""
@@ -56,27 +59,60 @@ class AIKernel:
         request: KernelRequest,
         ranked_model_ids: list[str],
     ) -> tuple[ProviderResult, bool]:
-
         last_error: Exception | None = None
         for idx, model_id in enumerate(ranked_model_ids):
             try:
                 result = await self._call_model(model_id, request)
-                return (
-                    result,
-                    idx > 0,
-                )  # Return the result and whether a fallback was used (idx > 0 means fallback)
+                return result, idx > 0
             except ProviderError as exc:
                 last_error = exc
                 continue
 
         if last_error is not None:
             raise last_error
-        else:
-            raise RuntimeError("No candidate models available.")
+        raise RuntimeError("No candidate models available.")
 
-            raise NotImplementedError
+    async def _execute_critic_refiner(
+        self,
+        request: KernelRequest,
+        producer_id: str,
+        critic_id: str,
+        start: float,
+    ) -> tuple[ProviderResult, list[ProviderResult], bool]:
+        """Run Producer -> Critic-Refiner pipeline with graceful fallback to draft."""
+        draft = await self._call_model(producer_id, request)
+        all_calls = [draft]
+
+        critic_profile = self.registry.get(critic_id)
+        if critic_profile is None or critic_profile.provider not in self.providers:
+            return draft, all_calls, True
+
+        try:
+            refined = await self.synthesizer.critique_and_refine(
+                request,
+                draft,
+                critic_provider=self.providers[critic_profile.provider],
+                critic_model=critic_profile.model_name,
+            )
+            self.circuit_breaker.record_success(critic_profile.provider)
+            all_calls.append(refined)
+            return refined, all_calls, False
+        except ProviderError:
+            self.circuit_breaker.record_failure(critic_profile.provider)
+            return draft, all_calls, True
 
     async def execute(self, request: KernelRequest) -> KernelResponse:
+        cache_key: str | None = None
+        if self.cache is not None and request.temperature <= 0.7:
+            cache_key = self.cache.make_key(request)
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                cached.request_id = request.request_id
+                cached.usage.latency_ms = 0.0
+                cached.usage.estimated_cost_usd = 0.0
+                if "[cache hit]" not in cached.decision.reason:
+                    cached.decision.reason = f"{cached.decision.reason} [cache hit]"
+                return cached
 
         start = time.perf_counter()
         decision = self.router.route(request, available_providers=set(self.providers.keys()))
@@ -108,26 +144,49 @@ class AIKernel:
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             usage = self.synthesizer.aggregate_usage(all_calls, total_latency_ms=elapsed_ms)
             contributing = [f"{r.provider}/{r.model}" for r in successes]
-
-            return KernelResponse(
+            response = KernelResponse(
                 request_id=request.request_id,
                 content=final_result.content,
                 decision=decision,
                 usage=usage,
                 contributing_models=contributing,
             )
+        elif request.strategy == RoutingStrategy.CRITIC and len(decision.selected_models) >= 2:
+            final_result, all_calls, critic_failed = await self._execute_critic_refiner(
+                request,
+                producer_id=decision.selected_models[0],
+                critic_id=decision.selected_models[1],
+                start=start,
+            )
+            if critic_failed:
+                decision.fallback_used = True
+            elapsed_ms = (time.perf_counter() - start) * 1000.0
+            usage = self.synthesizer.aggregate_usage(all_calls, total_latency_ms=elapsed_ms)
+            contributing = [f"{r.provider}/{r.model}" for r in all_calls]
+            response = KernelResponse(
+                request_id=request.request_id,
+                content=final_result.content,
+                decision=decision,
+                usage=usage,
+                contributing_models=contributing,
+            )
+        else:
+            ranked_ids = list(decision.scores.keys())
+            result, fallback_used = await self._execute_with_fallback(request, ranked_ids)
+            elapsed_ms = (time.perf_counter() - start) * 1000.0
+            if fallback_used:
+                decision.fallback_used = True
+                decision.selected_models = [f"{result.provider}/{result.model}"]
+            usage = self.synthesizer.aggregate_usage([result], total_latency_ms=elapsed_ms)
+            response = KernelResponse(
+                request_id=request.request_id,
+                content=result.content,
+                decision=decision,
+                usage=usage,
+                contributing_models=[f"{result.provider}/{result.model}"],
+            )
 
-        ranked_ids = list(decision.scores.keys())
-        result, fallback_used = await self._execute_with_fallback(request, ranked_ids)
-        elapsed_ms = (time.perf_counter() - start) * 1000.0
-        if fallback_used:
-            decision.fallback_used = True
-            decision.selected_models = [f"{result.provider}/{result.model}"]
-        usage = self.synthesizer.aggregate_usage([result], total_latency_ms=elapsed_ms)
-        return KernelResponse(
-            request_id=request.request_id,
-            content=result.content,
-            decision=decision,
-            usage=usage,
-            contributing_models=[f"{result.provider}/{result.model}"],
-        )
+        if self.cache is not None and cache_key is not None:
+            self.cache.set(cache_key, response)
+
+        return response

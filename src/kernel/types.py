@@ -28,6 +28,7 @@ class RoutingStrategy(StrEnum):
     FAST = "fast"  # Lowest latency
     ECONOMY = "economy"  # Lowest cost
     SYNTHESIZE = "synthesize"  # Parallel multi-model execution + synthesis
+    CRITIC = "critic"  # Producer generates draft, second provider critiques & refines
 
 
 class TaskCategory(StrEnum):

@@ -17,6 +17,13 @@ _SYNTHESIS_SYSTEM_PROMPT = (
     "and produce a single clear, accurate, and well-structured final response."
 )
 
+_CRITIC_SYSTEM_PROMPT = (
+    "You are a rigorous AI reviewer and refiner. You will receive a user's original "
+    "request and a draft response produced by another AI model. Identify any factual "
+    "errors, logical gaps, edge cases, or unclear explanations, then output a "
+    "polished, verified, and improved final answer."
+)
+
 
 class ResponseSynthesizer:
     """Merges multiple provider results into one unified response."""
@@ -67,6 +74,41 @@ class ResponseSynthesizer:
 
         synth_request = self.build_synthesis_request(original_request, results)
         return await judge_provider.generate(synth_request, model=judge_model)
+
+    def build_critic_request(
+        self,
+        original_request: KernelRequest,
+        draft_result: ProviderResult,
+    ) -> KernelRequest:
+        """Build a review-and-refine prompt for the Critic model."""
+        prompt = (
+            f"Original user request:\n{original_request.last_user_message}\n\n"
+            f"Draft response from {draft_result.provider}/{draft_result.model}:\n"
+            f"{draft_result.content}\n\n"
+            "Review the draft critically and provide the improved final response:"
+        )
+        return KernelRequest(
+            messages=[
+                Message(role=Role.SYSTEM, content=_CRITIC_SYSTEM_PROMPT),
+                Message(role=Role.USER, content=prompt),
+            ],
+            request_id=original_request.request_id,
+            tenant_id=original_request.tenant_id,
+            user_id=original_request.user_id,
+            temperature=0.2,
+            max_tokens=original_request.max_tokens,
+        )
+
+    async def critique_and_refine(
+        self,
+        original_request: KernelRequest,
+        draft_result: ProviderResult,
+        critic_provider: BaseProvider,
+        critic_model: str,
+    ) -> ProviderResult:
+        """Have a second provider review and refine the producer's draft."""
+        critic_req = self.build_critic_request(original_request, draft_result)
+        return await critic_provider.generate(critic_req, model=critic_model)
 
     @staticmethod
     def aggregate_usage(

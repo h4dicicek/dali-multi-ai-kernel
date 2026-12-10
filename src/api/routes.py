@@ -47,6 +47,7 @@ _VIRTUAL_MODEL_TO_STRATEGY: dict[str, RoutingStrategy] = {
     "auto:fast": RoutingStrategy.FAST,
     "auto:economy": RoutingStrategy.ECONOMY,
     "auto:synthesize": RoutingStrategy.SYNTHESIZE,
+    "auto:critic": RoutingStrategy.CRITIC,
 }
 
 
