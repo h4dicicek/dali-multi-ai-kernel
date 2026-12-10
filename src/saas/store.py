@@ -28,6 +28,7 @@ class TenantKeyRecord(BaseModel):
     tenant_id: str
     name: str
     rate_limit_per_minute: int = 60
+    monthly_budget_usd: float | None = None
     is_active: bool = True
     created_at: str
 
@@ -80,6 +81,7 @@ class SaaSStore:
                     name TEXT NOT NULL,
                     key_hash TEXT NOT NULL UNIQUE,
                     rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
+                    monthly_budget_usd REAL,
                     is_active INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL
                 );
@@ -101,6 +103,12 @@ class SaaSStore:
                 CREATE INDEX IF NOT EXISTS idx_usage_tenant ON usage_logs(tenant_id);
                 """
             )
+            # Safe migration for existing SQLite databases created in v0.2.x
+            cols = {
+                row["name"] for row in self._conn.execute("PRAGMA table_info(api_keys)").fetchall()
+            }
+            if "monthly_budget_usd" not in cols:
+                self._conn.execute("ALTER TABLE api_keys ADD COLUMN monthly_budget_usd REAL")
 
     def create_api_key(
         self,
@@ -108,6 +116,7 @@ class SaaSStore:
         tenant_id: str,
         name: str = "default",
         rate_limit_per_minute: int = 60,
+        monthly_budget_usd: float | None = None,
     ) -> tuple[str, TenantKeyRecord]:
         """Generate a new API key, persist only its hash, and return (raw_key, record)."""
         raw_key = f"ak_live_{secrets.token_urlsafe(32)}"
@@ -118,9 +127,10 @@ class SaaSStore:
             self._conn.execute(
                 """
                 INSERT INTO api_keys (
-                    key_id, tenant_id, name, key_hash, rate_limit_per_minute, is_active, created_at
+                    key_id, tenant_id, name, key_hash,
+                    rate_limit_per_minute, monthly_budget_usd, is_active, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, 1, ?)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?)
                 """,
                 (
                     key_id,
@@ -128,6 +138,7 @@ class SaaSStore:
                     name,
                     hash_api_key(raw_key),
                     rate_limit_per_minute,
+                    monthly_budget_usd,
                     created_at,
                 ),
             )
@@ -137,6 +148,7 @@ class SaaSStore:
             tenant_id=tenant_id,
             name=name,
             rate_limit_per_minute=rate_limit_per_minute,
+            monthly_budget_usd=monthly_budget_usd,
             is_active=True,
             created_at=created_at,
         )
@@ -146,7 +158,8 @@ class SaaSStore:
         """Validate a raw API key and return its active TenantKeyRecord, or None."""
         row = self._conn.execute(
             """
-            SELECT key_id, tenant_id, name, rate_limit_per_minute, is_active, created_at
+            SELECT key_id, tenant_id, name, rate_limit_per_minute,
+                   monthly_budget_usd, is_active, created_at
             FROM api_keys
             WHERE key_hash = ? AND is_active = 1
             """,
@@ -159,6 +172,7 @@ class SaaSStore:
             tenant_id=row["tenant_id"],
             name=row["name"],
             rate_limit_per_minute=row["rate_limit_per_minute"],
+            monthly_budget_usd=row["monthly_budget_usd"],
             is_active=bool(row["is_active"]),
             created_at=row["created_at"],
         )
@@ -223,6 +237,37 @@ class SaaSStore:
             total_cost_usd=round(float(row["total_cost_usd"]), 6),
             avg_latency_ms=round(float(row["avg_latency_ms"]), 2),
         )
+
+    def get_usage_history(self, tenant_id: str, limit: int = 20) -> list[UsageRecord]:
+        rows = self._conn.execute(
+            """
+        SELECT request_id, tenant_id, task_category, strategy, models,
+            input_tokens, output_tokens, estimated_cost_usd,
+            latency_ms, fallback_used, created_at
+        FROM usage_logs
+        WHERE tenant_id = ?
+        ORDER BY rowid DESC
+        LIMIT ?
+        """,
+            (tenant_id, limit),
+        ).fetchall()
+
+        return [
+            UsageRecord(
+                request_id=row["request_id"],
+                tenant_id=row["tenant_id"],
+                task_category=row["task_category"],
+                strategy=row["strategy"],
+                models=row["models"],
+                input_tokens=row["input_tokens"],
+                output_tokens=row["output_tokens"],
+                estimated_cost_usd=row["estimated_cost_usd"],
+                latency_ms=row["latency_ms"],
+                fallback_used=row["fallback_used"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
 
     def close(self) -> None:
         """Close the underlying SQLite connection."""

@@ -52,6 +52,11 @@ class AIKernel:
             raise
 
         self.circuit_breaker.record_success(profile.provider)
+        if result.usage.estimated_cost_usd == 0.0 and result.usage.total_tokens > 0:
+            result.usage.estimated_cost_usd = profile.estimate_cost(
+                result.usage.input_tokens,
+                result.usage.output_tokens,
+            )
         return result
 
     async def _execute_with_fallback(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from api.dependencies import TenantContext, require_admin, require_tenant
@@ -196,6 +196,16 @@ async def get_usage(
     return _get_store(request).get_usage_summary(tenant.tenant_id)
 
 
+@router.get("/v1/usage/history", response_model=list[UsageRecord], tags=["saas"])
+async def get_usage_history(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=100),
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> list[UsageRecord]:
+    """Return recent execution logs for the authenticated tenant, newest first."""
+    return _get_store(request).get_usage_history(tenant.tenant_id, limit=limit)
+
+
 @router.post(
     "/v1/admin/keys",
     response_model=CreateAPIKeyResponse,
@@ -208,6 +218,7 @@ async def create_api_key(payload: CreateAPIKeyRequest, request: Request) -> Crea
         tenant_id=payload.tenant_id,
         name=payload.name,
         rate_limit_per_minute=payload.rate_limit_per_minute,
+        monthly_budget_usd=payload.monthly_budget_usd,
     )
     return CreateAPIKeyResponse(
         key_id=record.key_id,
@@ -215,6 +226,7 @@ async def create_api_key(payload: CreateAPIKeyRequest, request: Request) -> Crea
         name=record.name,
         api_key=raw_key,
         rate_limit_per_minute=record.rate_limit_per_minute,
+        monthly_budget_usd=record.monthly_budget_usd,
         created_at=record.created_at,
     )
 

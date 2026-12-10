@@ -43,6 +43,13 @@ class ModelProfile(BaseModel):
         # Smooth inverse curve: $0.0001 -> ~0.99, $0.005 -> ~0.67, $0.02 -> ~0.33
         return round(1.0 / (1.0 + avg_cost * 100.0), 4)
 
+    def estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
+        return round(
+            (input_tokens / 1000.0) * self.cost_per_1k_input
+            + (output_tokens / 1000.0) * self.cost_per_1k_output,
+            6,
+        )
+
 
 class ModelRegistry:
     """In-memory catalog of available models and their capability profiles."""

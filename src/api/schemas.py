@@ -114,6 +114,7 @@ class CreateAPIKeyRequest(BaseModel):
     tenant_id: str = Field(min_length=1)
     name: str = Field(default="default", min_length=1)
     rate_limit_per_minute: int = Field(default=60, gt=0)
+    monthly_budget_usd: float | None = Field(default=None, gt=0)
 
 
 class CreateAPIKeyResponse(BaseModel):
@@ -122,6 +123,7 @@ class CreateAPIKeyResponse(BaseModel):
     name: str
     api_key: str  # Shown only once upon creation
     rate_limit_per_minute: int
+    monthly_budget_usd: float | None = None
     created_at: str
 
 
