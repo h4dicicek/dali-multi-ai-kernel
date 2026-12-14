@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="docs/assets/dali-logo.svg" alt="Dali Multi-AI Kernel Logo" width="72" />
+</p>
+
 # Dali Multi-AI Kernel
 
 [![CI](https://github.com/h4dicicek/dali-multi-ai-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/h4dicicek/dali-multi-ai-kernel/actions/workflows/ci.yml)
