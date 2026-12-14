@@ -22,9 +22,50 @@
       --primary: #f4f4f5;
       --primary-hover: #ffffff;
       --primary-text: #09090b;
+      --topbar-bg: rgba(9, 9, 11, 0.88);
+      --user-bubble: #1c1c21;
+      --code-bg: #050506;
+      --inline-code-bg: rgba(255, 255, 255, 0.08);
+      --heading-color: #ffffff;
+      --link-color: #93c5fd;
+      --link-hover: #bfdbfe;
+      --quote-bg: rgba(255, 255, 255, 0.02);
+      --drop-bg: rgba(9, 9, 11, 0.86);
+      --tok-cmt: #6b7280;
+      --tok-str: #a7f3d0;
+      --tok-kw: #c4b5fd;
+      --tok-num: #fcd34d;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
+    }
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --sidebar: #f7f7f8;
+      --surface: #f4f4f5;
+      --surface-hover: #e4e4e7;
+      --surface-active: #e4e4e7;
+      --border: rgba(0, 0, 0, 0.09);
+      --border-strong: rgba(0, 0, 0, 0.17);
+      --text: #18181b;
+      --text-soft: #3f3f46;
+      --muted: #71717a;
+      --primary: #18181b;
+      --primary-hover: #27272a;
+      --primary-text: #ffffff;
+      --topbar-bg: rgba(255, 255, 255, 0.88);
+      --user-bubble: #f4f4f5;
+      --code-bg: #f4f4f5;
+      --inline-code-bg: rgba(0, 0, 0, 0.06);
+      --heading-color: #09090b;
+      --link-color: #2563eb;
+      --link-hover: #1d4ed8;
+      --quote-bg: rgba(0, 0, 0, 0.03);
+      --drop-bg: rgba(255, 255, 255, 0.9);
+      --tok-cmt: #6b7280;
+      --tok-str: #047857;
+      --tok-kw: #6d28d9;
+      --tok-num: #b45309;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
@@ -307,6 +348,20 @@
     }
     .footer-btn:hover { background: var(--surface-hover); color: var(--text); }
 
+    .brand-controls { display: inline-flex; align-items: center; gap: 6px; }
+    .theme-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 7px;
+      width: 26px;
+      height: 24px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: color 0.12s, background 0.12s, border-color 0.12s;
+    }
+    .theme-btn:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border-strong); }
     .lang-switch {
       display: inline-flex;
       background: var(--bg);
@@ -343,7 +398,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: rgba(9, 9, 11, 0.88);
+      background: var(--topbar-bg);
       backdrop-filter: blur(8px);
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -439,7 +494,7 @@
     .msg { display: flex; flex-direction: column; gap: 6px; }
     .msg.user { align-items: flex-end; }
     .msg.user .bubble {
-      background: #1c1c21;
+      background: var(--user-bubble);
       border: 1px solid var(--border-strong);
       border-radius: 16px 16px 4px 16px;
       padding: 10px 15px;
@@ -454,7 +509,7 @@
       color: var(--text);
     }
     .bubble pre {
-      background: #050506;
+      background: var(--code-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 14px;
@@ -464,7 +519,7 @@
       font-size: 0.83rem;
     }
     .bubble code {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--inline-code-bg);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: Consolas, monospace;
@@ -476,7 +531,7 @@
       font-weight: 600;
       margin: 14px 0 6px;
       letter-spacing: -0.015em;
-      color: #fff;
+      color: var(--heading-color);
     }
     .bubble h1 { font-size: 1.18rem; }
     .bubble h2 { font-size: 1.06rem; }
@@ -484,14 +539,14 @@
     .bubble ul, .bubble ol { padding-left: 20px; margin: 7px 0; }
     .bubble li + li { margin-top: 3px; }
     .bubble em { color: var(--text-soft); font-style: italic; }
-    .bubble a { color: #93c5fd; text-decoration: underline; text-underline-offset: 2px; }
-    .bubble a:hover { color: #bfdbfe; }
+    .bubble a { color: var(--link-color); text-decoration: underline; text-underline-offset: 2px; }
+    .bubble a:hover { color: var(--link-hover); }
     .bubble blockquote {
       border-left: 3px solid var(--border-strong);
       padding: 4px 12px;
       margin: 8px 0;
       color: var(--text-soft);
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--quote-bg);
       border-radius: 0 6px 6px 0;
     }
     .md-table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; }
@@ -499,10 +554,10 @@
     .md-table th, .md-table td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; }
     .md-table th { background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.78rem; }
     .md-table tr:last-child td { border-bottom: none; }
-    .tok-cmt { color: #6b7280; font-style: italic; }
-    .tok-str { color: #a7f3d0; }
-    .tok-kw { color: #c4b5fd; font-weight: 500; }
-    .tok-num { color: #fcd34d; }
+    .tok-cmt { color: var(--tok-cmt); font-style: italic; }
+    .tok-str { color: var(--tok-str); }
+    .tok-kw { color: var(--tok-kw); font-weight: 500; }
+    .tok-num { color: var(--tok-num); }
     .stop-btn {
       display: none;
       background: rgba(239, 68, 68, 0.14);
@@ -733,8 +788,8 @@
       display: none;
       position: absolute;
       inset: 12px;
-      background: rgba(9, 9, 11, 0.86);
-      border: 2px dashed rgba(255, 255, 255, 0.35);
+      background: var(--drop-bg);
+      border: 2px dashed var(--border-strong);
       border-radius: 16px;
       z-index: 40;
       align-items: center;
@@ -762,9 +817,9 @@
       z-index: 28;
     }
     aside.side-panel.open {
-      width: 44vw;
-      min-width: 380px;
-      max-width: 680px;
+      width: 38vw;
+      min-width: 340px;
+      max-width: 640px;
       border-left-width: 1px;
     }
     .sp-head {
@@ -876,7 +931,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.81rem;
       line-height: 1.6;
-      color: #e4e4e7;
+      color: var(--text);
       white-space: pre-wrap;
       word-break: break-word;
     }
@@ -949,6 +1004,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
     }
     .composer-actions { display: flex; align-items: center; gap: 6px; }
     .gear-btn {
@@ -1108,7 +1164,7 @@
       <div class="brand-row">
         <div class="brand">
           <div class="brand-mark">
-            <svg width="22" height="22" viewBox="0 0 100 100" fill="none" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round" stroke-linejoin="miter" style="display:block;">
+            <svg width="22" height="22" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="miter" style="display:block;">
               <g transform="rotate(90 50 50)">
                 <circle cx="25" cy="50" r="12.5"/>
                 <circle cx="75" cy="50" r="12.5"/>
@@ -1121,9 +1177,12 @@
           </div>
           <span>Dali Kernel</span>
         </div>
-        <div class="lang-switch">
-          <button class="lang-btn active" data-lang="tr">TR</button>
-          <button class="lang-btn" data-lang="en">EN</button>
+        <div class="brand-controls">
+          <button class="theme-btn" id="themeToggleBtn" type="button" title="Tema değiştir"></button>
+          <div class="lang-switch">
+            <button class="lang-btn active" data-lang="tr">TR</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+          </div>
         </div>
       </div>
       <button class="new-chat-btn" id="newChatBtn">
@@ -1423,6 +1482,8 @@
       trash: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
       refresh: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
       edit: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+      sun: `<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`,
+      moon: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
     };
 
     const I18N = {
@@ -1508,6 +1569,10 @@
         toastImportErr: "Geçersiz proje JSON dosyası",
         searchChats: "Sohbetlerde ara... (Ctrl+/)",
         renamePrompt: "Yeni sohbet başlığı:",
+        renameBtnTitle: "Yeniden Adlandır",
+        deleteBtnTitle: "Sil",
+        routingSummaryTitle: "Yönlendirme Özeti",
+        modelScoresTitle: "Model Puanları",
         regenerate: "Yeniden Üret",
         regenerating: "Yeniden üretiliyor...",
       },
@@ -1593,12 +1658,30 @@
         toastImportErr: "Invalid project JSON file",
         searchChats: "Search chats... (Ctrl+/)",
         renamePrompt: "New chat title:",
+        renameBtnTitle: "Rename",
+        deleteBtnTitle: "Delete",
+        routingSummaryTitle: "Routing Summary",
+        modelScoresTitle: "Model Scores",
         regenerate: "Regenerate",
         regenerating: "Regenerating...",
       },
     };
 
     let lang = localStorage.getItem("ai_kernel_lang") || "tr";
+    let theme = localStorage.getItem("ai_kernel_theme") || "dark";
+
+    function applyTheme(nextTheme) {
+      theme = nextTheme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("ai_kernel_theme", theme);
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) {
+        btn.innerHTML = theme === "dark" ? ICONS.sun : ICONS.moon;
+        btn.title = theme === "dark"
+          ? (lang === "tr" ? "Açık temaya geç" : "Switch to light theme")
+          : (lang === "tr" ? "Koyu temaya geç" : "Switch to dark theme");
+      }
+    }
     let projects = [];
     let conversations = [];
     let activeProjectId = null;
@@ -1909,7 +1992,15 @@
         }
         const meta = document.createElement("div");
         meta.className = "attach-meta";
+        meta.style.cursor = "pointer";
         meta.innerHTML = `<span class="attach-name">${escapeHtml(att.name)}</span><span class="attach-size">${escapeHtml(formatFileSize(att._size || 0))}</span>`;
+        meta.addEventListener("click", () => {
+          if (att.kind === "image" && att._dataUrl) {
+            openSidePanel({ type: "image", title: att.name, lang: att.mime_type, dataUrl: att._dataUrl, content: "" });
+          } else {
+            openSidePanel({ type: "document", title: att.name, lang: att.mime_type, content: att.text_content || `[PDF: ${att.name}]` });
+          }
+        });
         chip.appendChild(meta);
 
         const rm = document.createElement("button");
@@ -1992,13 +2083,13 @@
         body.innerHTML = `
           <div class="sp-details">
             <div class="sp-detail-card">
-              <h4>Routing Summary</h4>
+              <h4>${escapeHtml(t("routingSummaryTitle"))}</h4>
               <div><strong>${escapeHtml(modeLabel(mode))}</strong> · ${escapeHtml(cat)}</div>
-              <div style="margin-top:6px;">Models: <code>${escapeHtml(models)}</code></div>
-              <div style="margin-top:6px;">Latency: <strong>${escapeHtml(lat)}</strong> · Cost: <strong>${escapeHtml(cost)}</strong></div>
+              <div style="margin-top:6px;">${escapeHtml(t("colModels"))}: <code>${escapeHtml(models)}</code></div>
+              <div style="margin-top:6px;">${escapeHtml(t("colLat"))}: <strong>${escapeHtml(lat)}</strong> · ${escapeHtml(t("colCost"))}: <strong>${escapeHtml(cost)}</strong></div>
               <div style="margin-top:8px;color:var(--muted);">${escapeHtml(reason)}</div>
             </div>
-            ${scoresHtml ? `<div class="sp-detail-card"><h4>Model Scores</h4>${scoresHtml}</div>` : ""}
+            ${scoresHtml ? `<div class="sp-detail-card"><h4>${escapeHtml(t("modelScoresTitle"))}</h4>${scoresHtml}</div>` : ""}
           </div>
         `;
         return;
@@ -2300,7 +2391,7 @@
         acts.className = "nav-item-actions";
         const ren = document.createElement("button");
         ren.className = "nav-del";
-        ren.title = t("renamePrompt");
+        ren.title = t("renameBtnTitle");
         ren.innerHTML = ICONS.edit;
         ren.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -2308,6 +2399,7 @@
         });
         const del = document.createElement("button");
         del.className = "nav-del";
+        del.title = t("deleteBtnTitle");
         del.innerHTML = ICONS.x;
         del.addEventListener("click", async (e) => {
           e.stopPropagation();
@@ -2352,7 +2444,7 @@
       col.innerHTML = `
         <div class="welcome">
           <div class="welcome-logo">
-            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round" stroke-linejoin="miter" style="display:block;">
+            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="miter" style="display:block;">
               <g transform="rotate(90 50 50)">
                 <circle cx="25" cy="50" r="12.5"/>
                 <circle cx="75" cy="50" r="12.5"/>
@@ -2404,7 +2496,10 @@
       }
 
       const contentHost = document.createElement("div");
-      contentHost.innerHTML = msg.role === "user" ? escapeHtml(msg.content) : renderMarkdown(msg.content);
+      const rawUserText = msgAttachments.length
+        ? String(msg.content || "").replace(/\n\n\[Attachments:[^\]]+\]$/, "")
+        : msg.content;
+      contentHost.innerHTML = msg.role === "user" ? escapeHtml(rawUserText) : renderMarkdown(msg.content);
       bubble.appendChild(contentHost);
 
       bubble.querySelectorAll(".code-copy-btn").forEach((btn) => {
@@ -2732,7 +2827,7 @@
           const rows = await hRes.json();
           const tbody = document.getElementById("usageHistoryBody");
           tbody.innerHTML = rows.length
-            ? rows.map((r) => `<tr><td>${escapeHtml((r.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${escapeHtml(r.task_category)}</td><td>${escapeHtml(r.models)}</td><td>$${Number(r.estimated_cost_usd).toFixed(5)}</td><td>${Number(r.latency_ms)} ms</td></tr>`).join("")
+            ? rows.map((r) => `<tr><td style="white-space:nowrap;">${escapeHtml((r.created_at || "").replace("T", " ").slice(0, 19))}</td><td>${escapeHtml(r.task_category)}</td><td>${escapeHtml(r.models)}</td><td style="white-space:nowrap;">$${Number(r.estimated_cost_usd).toFixed(5)}</td><td style="white-space:nowrap;">${Number(r.latency_ms)} ms</td></tr>`).join("")
             : `<tr><td colspan="5" style="color:var(--muted);">—</td></tr>`;
         }
       } catch (e) { console.error(e); }
@@ -2960,6 +3055,11 @@
       if (menu && menu.classList.contains("open") && !menu.contains(e.target)) {
         closeProjectMenu();
       }
+      const sb = document.getElementById("sidebar");
+      const toggleBtn = document.getElementById("menuToggleBtn");
+      if (sb && sb.classList.contains("open") && !sb.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+        sb.classList.remove("open");
+      }
     });
 
     let searchTimer = null;
@@ -2982,6 +3082,7 @@
         if (convSearchEl) convSearchEl.focus();
       } else if (e.key === "Escape") {
         closeProjectMenu();
+        document.getElementById("sidebar").classList.remove("open");
         document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
         document.getElementById("advPopover").classList.remove("open");
         if (sidePanelOpen) toggleSidePanel(false);
@@ -3018,15 +3119,20 @@
     document.getElementById("openKeyBtn").addEventListener("click", () => openModal("keyModal"));
     document.getElementById("loadKeysBtn").addEventListener("click", loadAdminKeys);
     document.getElementById("createKeyBtn").addEventListener("click", createAdminKey);
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      applyTheme(theme === "dark" ? "light" : "dark");
+    });
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         lang = btn.dataset.lang;
         localStorage.setItem("ai_kernel_lang", lang);
         applyTranslations();
+        applyTheme(theme);
         loadHealth();
       });
     });
 
+    applyTheme(theme);
     applyTranslations();
     loadHealth();
     loadProjects();
