@@ -42,18 +42,26 @@ async def test_critic_refiner_uses_two_distinct_providers() -> None:
 
 
 async def test_critic_refiner_falls_back_to_draft_when_critic_fails() -> None:
-    # For coding in CRITIC mode, Anthropic is #1 (producer) and OpenAI or Gemini is #2 (critic)
+    # Fail every provider except the #1 producer so no critic is reachable
     base_kernel = AIKernel(providers=_providers())
     req = _req("Refactor this Python FastAPI function and debug the bug", RoutingStrategy.CRITIC)
     decision = base_kernel.router.route(
         req, available_providers={"openai", "anthropic", "gemini", "deepseek"}
     )
-    critic_provider_name = decision.selected_models[1].split("/")[0]
+    producer_provider = decision.selected_models[0].split("/")[0]
 
-    kernel = AIKernel(providers=_providers(fail_provider=critic_provider_name))
+    providers = {
+        name: MockProvider(
+            name=name,
+            latency_ms=1.0,
+            fail_with=None if name == producer_provider else ProviderTimeoutError(name, "timeout"),
+        )
+        for name in ("openai", "anthropic", "gemini", "deepseek")
+    }
+    kernel = AIKernel(providers=providers)
     resp = await kernel.execute(req)
 
-    # Producer succeeded, critic failed -> gracefully returned producer's draft
+    # Producer succeeded, all critics failed -> gracefully returned producer's draft
     assert resp.decision.fallback_used is True
     assert len(resp.contributing_models) == 1
     assert len(resp.content) > 0
