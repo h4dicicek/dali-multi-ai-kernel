@@ -66,6 +66,22 @@ class SmartRouter:
         if not candidates:
             raise RuntimeError("No available models to route request.")
 
+        # Prefer multimodal-capable models when the request contains images or PDFs
+        has_image = any(att.kind == "image" for msg in request.messages for att in msg.attachments)
+        has_pdf = any(
+            att.mime_type.lower() == "application/pdf"
+            for msg in request.messages
+            for att in msg.attachments
+        )
+        if has_image:
+            vision_candidates = [m for m in candidates if m.supports_vision]
+            if vision_candidates:
+                candidates = vision_candidates
+        if has_pdf:
+            pdf_candidates = [m for m in candidates if m.supports_pdf]
+            if pdf_candidates:
+                candidates = pdf_candidates
+
         scored_pairs = [
             (m, self.score_model(m, analysis.category, request.strategy)) for m in candidates
         ]

@@ -17,7 +17,9 @@
       "cost_per_1k_input": 0.0025,
       "cost_per_1k_output": 0.01,
       "speed_score": 0.78,
-      "context_window": 1050000
+      "context_window": 1050000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "anthropic/claude-opus-5-5",
@@ -35,7 +37,9 @@
       "cost_per_1k_input": 0.005,
       "cost_per_1k_output": 0.025,
       "speed_score": 0.68,
-      "context_window": 1000000
+      "context_window": 1000000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "anthropic/claude-sonnet-5-5",
@@ -53,7 +57,9 @@
       "cost_per_1k_input": 0.003,
       "cost_per_1k_output": 0.015,
       "speed_score": 0.8,
-      "context_window": 1000000
+      "context_window": 1000000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "gemini/gemini-4-neon",
@@ -71,7 +77,9 @@
       "cost_per_1k_input": 0.002,
       "cost_per_1k_output": 0.008,
       "speed_score": 0.8,
-      "context_window": 1000000
+      "context_window": 1000000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "gemini/gemini-2.5-flash",
@@ -89,7 +97,9 @@
       "cost_per_1k_input": 0.00015,
       "cost_per_1k_output": 0.0006,
       "speed_score": 0.92,
-      "context_window": 1000000
+      "context_window": 1000000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "gemini/gemini-4-hydrogen",
@@ -107,7 +117,9 @@
       "cost_per_1k_input": 0.00015,
       "cost_per_1k_output": 0.0006,
       "speed_score": 0.98,
-      "context_window": 1000000
+      "context_window": 1000000,
+      "supports_vision": true,
+      "supports_pdf": true
     },
     {
       "model_id": "deepseek/deepseek-v4-pro",

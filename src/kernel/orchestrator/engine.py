@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import AsyncIterator
 
 from kernel.cache import TTLResponseCache
 from kernel.orchestrator.synthesizer import ResponseSynthesizer
@@ -47,8 +48,9 @@ class AIKernel:
 
         try:
             result = await provider.generate(request, model=profile.model_name)
-        except ProviderError:
-            self.circuit_breaker.record_failure(profile.provider)
+        except ProviderError as exc:
+            if exc.retryable:
+                self.circuit_breaker.record_failure(profile.provider)
             raise
 
         self.circuit_breaker.record_success(profile.provider)
@@ -118,8 +120,9 @@ class AIKernel:
                 all_calls.append(refined)
                 used_fallback = producer_fallback or (candidate_id != critic_id)
                 return refined, all_calls, used_fallback
-            except ProviderError:
-                self.circuit_breaker.record_failure(critic_profile.provider)
+            except ProviderError as exc:
+                if exc.retryable:
+                    self.circuit_breaker.record_failure(critic_profile.provider)
                 continue
 
         return draft, all_calls, True
@@ -219,3 +222,96 @@ class AIKernel:
             self.cache.set(cache_key, response)
 
         return response
+
+    async def execute_stream(
+        self,
+        request: KernelRequest,
+    ) -> AsyncIterator[str | KernelResponse]:
+        """Stream real provider tokens when in single mode, yielding KernelResponse last."""
+        cache_key: str | None = None
+        if self.cache is not None and request.temperature <= 0.7:
+            cache_key = self.cache.make_key(request)
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                cached.request_id = request.request_id
+                cached.usage.latency_ms = 0.0
+                cached.usage.estimated_cost_usd = 0.0
+                if "[cache hit]" not in cached.decision.reason:
+                    cached.decision.reason = f"{cached.decision.reason} [cache hit]"
+                if cached.content:
+                    yield cached.content
+                yield cached
+                return
+
+        start = time.perf_counter()
+        decision = self.router.route(request, available_providers=set(self.providers.keys()))
+
+        if decision.execution_mode != "single":
+            response = await self.execute(request)
+            if response.content:
+                yield response.content
+            yield response
+            return
+
+        ranked_ids = list(decision.scores.keys())
+        last_error: Exception | None = None
+        final_provider_result: ProviderResult | None = None
+        fallback_used = False
+
+        for idx, model_id in enumerate(ranked_ids):
+            profile = self.registry.get(model_id)
+            if profile is None or profile.provider not in self.providers:
+                continue
+            provider = self.providers[profile.provider]
+            emitted_any = False
+            try:
+                async for item in provider.generate_stream(request, model=profile.model_name):
+                    if isinstance(item, str):
+                        emitted_any = True
+                        yield item
+                    else:
+                        final_provider_result = item
+                if final_provider_result is not None:
+                    self.circuit_breaker.record_success(profile.provider)
+                    if (
+                        final_provider_result.usage.estimated_cost_usd == 0.0
+                        and final_provider_result.usage.total_tokens > 0
+                    ):
+                        final_provider_result.usage.estimated_cost_usd = profile.estimate_cost(
+                            final_provider_result.usage.input_tokens,
+                            final_provider_result.usage.output_tokens,
+                        )
+                    fallback_used = idx > 0
+                    break
+            except ProviderError as exc:
+                if exc.retryable:
+                    self.circuit_breaker.record_failure(profile.provider)
+                last_error = exc
+                if emitted_any:
+                    raise
+                continue
+
+        if final_provider_result is None:
+            if last_error is not None:
+                raise last_error
+            raise RuntimeError("No candidate models available.")
+
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        if fallback_used:
+            decision.fallback_used = True
+            decision.selected_models = [
+                f"{final_provider_result.provider}/{final_provider_result.model}"
+            ]
+        usage = self.synthesizer.aggregate_usage(
+            [final_provider_result], total_latency_ms=elapsed_ms
+        )
+        response = KernelResponse(
+            request_id=request.request_id,
+            content=final_provider_result.content,
+            decision=decision,
+            usage=usage,
+            contributing_models=[f"{final_provider_result.provider}/{final_provider_result.model}"],
+        )
+        if self.cache is not None and cache_key is not None:
+            self.cache.set(cache_key, response)
+        yield response

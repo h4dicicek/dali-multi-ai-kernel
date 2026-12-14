@@ -10,11 +10,13 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 logger = logging.getLogger("ai_kernel.access")
 
 _VALID_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+MAX_REQUEST_BODY_BYTES = 25 * 1024 * 1024  # 25 MB DoS ceiling for multimodal uploads
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -37,6 +39,22 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         request_id = incoming_id if _VALID_REQUEST_ID_RE.match(incoming_id) else uuid4().hex
         request.state.request_id = request_id
         start = time.perf_counter()
+
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                if int(content_length) > MAX_REQUEST_BODY_BYTES:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request payload too large (max 25 MB)."},
+                        headers={"X-Request-ID": request_id},
+                    )
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                    headers={"X-Request-ID": request_id},
+                )
 
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000.0, 2)

@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 def hash_api_key(raw_key: str) -> str:
@@ -96,6 +96,7 @@ class ChatMessageRecord(BaseModel):
     cost_usd: float = 0.0
     latency_ms: float = 0.0
     created_at: str
+    attachments: list[dict[str, object]] = Field(default_factory=list)
 
 
 class SaaSStore:
@@ -176,6 +177,18 @@ class SaaSStore:
                     created_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_msg_conv ON chat_messages(conversation_id);
+
+                CREATE TABLE IF NOT EXISTS chat_attachments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    message_id INTEGER NOT NULL,
+                    conversation_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    kind TEXT NOT NULL DEFAULT 'document',
+                    data_base64 TEXT,
+                    text_content TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_att_conv ON chat_attachments(conversation_id);
                 """
             )
             # Safe migration for existing SQLite databases created in v0.2.x
@@ -592,10 +605,105 @@ class SaaSStore:
             )
             if cursor.rowcount > 0:
                 self._conn.execute(
+                    "DELETE FROM chat_attachments WHERE conversation_id = ?",
+                    (conversation_id,),
+                )
+                self._conn.execute(
                     "DELETE FROM chat_messages WHERE conversation_id = ?",
                     (conversation_id,),
                 )
         return cursor.rowcount > 0
+
+    def rename_conversation(
+        self,
+        tenant_id: str,
+        conversation_id: str,
+        title: str,
+    ) -> ConversationRecord | None:
+        """Rename a tenant's conversation and update its timestamp."""
+        now = datetime.now(UTC).isoformat()
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                """
+                UPDATE conversations
+                SET title = ?, updated_at = ?
+                WHERE conversation_id = ? AND tenant_id = ?
+                """,
+                (title, now, conversation_id, tenant_id),
+            )
+        if cursor.rowcount == 0:
+            return None
+        return self.get_conversation(tenant_id, conversation_id)
+
+    def search_conversations(
+        self,
+        tenant_id: str,
+        query: str,
+        *,
+        project_id: str | None = None,
+        limit: int = 50,
+    ) -> list[ConversationRecord]:
+        """Search conversations by title or message content (case-insensitive)."""
+        pattern = f"%{query.strip()}%"
+        with self._lock:
+            if project_id is not None:
+                rows = self._conn.execute(
+                    """
+                    SELECT DISTINCT c.conversation_id, c.tenant_id, c.project_id,
+                                    c.title, c.created_at, c.updated_at
+                    FROM conversations c
+                    LEFT JOIN chat_messages m ON m.conversation_id = c.conversation_id
+                    WHERE c.tenant_id = ? AND c.project_id = ?
+                      AND (c.title LIKE ? OR m.content LIKE ?)
+                    ORDER BY c.updated_at DESC
+                    LIMIT ?
+                    """,
+                    (tenant_id, project_id, pattern, pattern, limit),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT DISTINCT c.conversation_id, c.tenant_id, c.project_id,
+                                    c.title, c.created_at, c.updated_at
+                    FROM conversations c
+                    LEFT JOIN chat_messages m ON m.conversation_id = c.conversation_id
+                    WHERE c.tenant_id = ?
+                      AND (c.title LIKE ? OR m.content LIKE ?)
+                    ORDER BY c.updated_at DESC
+                    LIMIT ?
+                    """,
+                    (tenant_id, pattern, pattern, limit),
+                ).fetchall()
+        return [
+            ConversationRecord(
+                conversation_id=r["conversation_id"],
+                tenant_id=r["tenant_id"],
+                project_id=r["project_id"],
+                title=r["title"],
+                created_at=r["created_at"],
+                updated_at=r["updated_at"],
+            )
+            for r in rows
+        ]
+
+    def delete_last_assistant_message(self, tenant_id: str, conversation_id: str) -> bool:
+        """Delete the latest assistant message in a conversation (for regenerate)."""
+        if self.get_conversation(tenant_id, conversation_id) is None:
+            return False
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                """
+                SELECT id, role FROM chat_messages
+                WHERE conversation_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (conversation_id,),
+            ).fetchone()
+            if row is None or row["role"] != "assistant":
+                return False
+            self._conn.execute("DELETE FROM chat_messages WHERE id = ?", (int(row["id"]),))
+        return True
 
     def delete_all_conversations(self, tenant_id: str, project_id: str | None = None) -> int:
         """Delete all conversations (and their messages) for a tenant or specific project."""
@@ -620,6 +728,10 @@ class SaaSStore:
 
             placeholders = ",".join("?" for _ in conv_ids)
             self._conn.execute(
+                f"DELETE FROM chat_attachments WHERE conversation_id IN ({placeholders})",  # noqa: S608
+                conv_ids,
+            )
+            self._conn.execute(
                 f"DELETE FROM chat_messages WHERE conversation_id IN ({placeholders})",  # noqa: S608
                 conv_ids,
             )
@@ -642,9 +754,11 @@ class SaaSStore:
         execution_mode: str = "",
         cost_usd: float = 0.0,
         latency_ms: float = 0.0,
+        attachments: list[dict[str, object]] | None = None,
     ) -> ChatMessageRecord:
-        """Append a message to a conversation, auto-titling default conversations."""
+        """Append a message (and optional attachments) to a conversation."""
         now = datetime.now(UTC).isoformat()
+        stored_attachments: list[dict[str, object]] = []
         with self._lock, self._conn:
             cursor = self._conn.execute(
                 """
@@ -667,6 +781,33 @@ class SaaSStore:
                 ),
             )
             msg_id = int(cursor.lastrowid or 0)
+            for att in attachments or []:
+                att_entry = {
+                    "name": str(att.get("name", "file")),
+                    "mime_type": str(att.get("mime_type", "application/octet-stream")),
+                    "kind": str(att.get("kind", "document")),
+                    "data_base64": att.get("data_base64"),
+                    "text_content": att.get("text_content"),
+                }
+                self._conn.execute(
+                    """
+                    INSERT INTO chat_attachments (
+                        message_id, conversation_id, name, mime_type,
+                        kind, data_base64, text_content
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        msg_id,
+                        conversation_id,
+                        att_entry["name"],
+                        att_entry["mime_type"],
+                        att_entry["kind"],
+                        att_entry["data_base64"],
+                        att_entry["text_content"],
+                    ),
+                )
+                stored_attachments.append(att_entry)
             if role == "user":
                 auto_title = content.strip().replace("\n", " ")[:56]
                 self._conn.execute(
@@ -701,10 +842,11 @@ class SaaSStore:
             cost_usd=cost_usd,
             latency_ms=latency_ms,
             created_at=now,
+            attachments=stored_attachments,
         )
 
     def get_chat_messages(self, tenant_id: str, conversation_id: str) -> list[ChatMessageRecord]:
-        """Return ordered messages for a tenant's conversation."""
+        """Return ordered messages (with attachments) for a tenant's conversation."""
         if self.get_conversation(tenant_id, conversation_id) is None:
             return []
         with self._lock:
@@ -718,6 +860,28 @@ class SaaSStore:
                 """,
                 (conversation_id,),
             ).fetchall()
+            att_rows = self._conn.execute(
+                """
+                SELECT message_id, name, mime_type, kind, data_base64, text_content
+                FROM chat_attachments
+                WHERE conversation_id = ?
+                ORDER BY id ASC
+                """,
+                (conversation_id,),
+            ).fetchall()
+
+        atts_by_msg: dict[int, list[dict[str, object]]] = {}
+        for ar in att_rows:
+            atts_by_msg.setdefault(int(ar["message_id"]), []).append(
+                {
+                    "name": ar["name"],
+                    "mime_type": ar["mime_type"],
+                    "kind": ar["kind"],
+                    "data_base64": ar["data_base64"],
+                    "text_content": ar["text_content"],
+                }
+            )
+
         return [
             ChatMessageRecord(
                 id=int(r["id"]),
@@ -730,6 +894,7 @@ class SaaSStore:
                 cost_usd=float(r["cost_usd"]),
                 latency_ms=float(r["latency_ms"]),
                 created_at=r["created_at"],
+                attachments=atts_by_msg.get(int(r["id"]), []),
             )
             for r in rows
         ]

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -146,3 +148,79 @@ class AnthropicProvider(BaseProvider):
             latency_ms=latency_ms,
         )
         return ProviderResult(provider=self.name, model=model, content=content, usage=usage)
+
+    async def generate_stream(
+        self,
+        request: KernelRequest,
+        model: str,
+    ) -> AsyncIterator[str | ProviderResult]:
+        """Stream real token deltas from Anthropic's /v1/messages SSE stream."""
+        url = f"{self.base_url}/v1/messages"
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": self.api_key,
+            "anthropic-version": self.api_version,
+        }
+        payload = self._build_payload(request, model)
+        payload["stream"] = True
+        start = time.perf_counter()
+        chunks: list[str] = []
+        input_tokens = 0
+        output_tokens = 0
+
+        async def _consume(client: httpx.AsyncClient) -> AsyncIterator[str]:
+            nonlocal input_tokens, output_tokens
+            async with client.stream(
+                "POST", url, headers=headers, json=payload, timeout=self.timeout_seconds
+            ) as response:
+                if response.status_code >= 400:
+                    await response.aread()
+                    self._raise_for_status(response)
+                async for raw_line in response.aiter_lines():
+                    line = raw_line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str:
+                        continue
+                    try:
+                        evt = json.loads(data_str)
+                    except json.JSONDecodeError:
+                        continue
+                    evt_type = evt.get("type")
+                    if evt_type == "message_start":
+                        usage_obj = (evt.get("message") or {}).get("usage") or {}
+                        input_tokens = int(usage_obj.get("input_tokens", input_tokens) or 0)
+                    elif evt_type == "message_delta":
+                        usage_obj = evt.get("usage") or {}
+                        output_tokens = int(usage_obj.get("output_tokens", output_tokens) or 0)
+                    elif evt_type == "content_block_delta":
+                        delta = evt.get("delta") or {}
+                        if delta.get("type") == "text_delta" and delta.get("text"):
+                            piece = str(delta["text"])
+                            chunks.append(piece)
+                            yield piece
+
+        try:
+            if self._external_client is not None:
+                async for piece in _consume(self._external_client):
+                    yield piece
+            else:
+                async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                    async for piece in _consume(client):
+                        yield piece
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError(self.name, str(exc)) from exc
+        except httpx.HTTPError as exc:
+            raise ProviderUnavailableError(self.name, str(exc)) from exc
+
+        latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        full_text = "".join(chunks)
+        if output_tokens == 0 and full_text:
+            output_tokens = max(1, len(full_text) // 4)
+        usage = UsageMetrics(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            latency_ms=latency_ms,
+        )
+        yield ProviderResult(provider=self.name, model=model, content=full_text, usage=usage)

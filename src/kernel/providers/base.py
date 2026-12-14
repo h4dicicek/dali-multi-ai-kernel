@@ -8,6 +8,7 @@ provider-agnostic (see ADR-001).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 
 from pydantic import BaseModel, Field
 
@@ -64,6 +65,17 @@ class BaseProvider(ABC):
     @abstractmethod
     async def generate(self, request: KernelRequest, model: str) -> ProviderResult:
         """Generate a completion for the given request and model."""
+
+    async def generate_stream(
+        self,
+        request: KernelRequest,
+        model: str,
+    ) -> AsyncIterator[str | ProviderResult]:
+        """Yield incremental text deltas followed by the final ProviderResult."""
+        result = await self.generate(request, model)
+        if result.content:
+            yield result.content
+        yield result
 
     async def health_check(self) -> bool:
         """Return True if the provider is reachable and healthy."""

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -134,6 +136,85 @@ class GeminiProvider(BaseProvider):
             provider=self.name,
             model=model,
             content=content,
+            usage=UsageMetrics(
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=latency_ms,
+            ),
+        )
+
+    async def generate_stream(
+        self,
+        request: KernelRequest,
+        model: str,
+    ) -> AsyncIterator[str | ProviderResult]:
+        """Stream real token deltas from Gemini's streamGenerateContent SSE endpoint."""
+        url = f"{self.base_url}/v1beta/models/{model}:streamGenerateContent?alt=sse"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
+        payload = self._build_payload(request)
+        start = time.perf_counter()
+        chunks: list[str] = []
+        input_tokens = 0
+        output_tokens = 0
+
+        async def _consume(client: httpx.AsyncClient) -> AsyncIterator[str]:
+            nonlocal input_tokens, output_tokens
+            async with client.stream(
+                "POST", url, headers=headers, json=payload, timeout=self.timeout_seconds
+            ) as response:
+                if response.status_code >= 400:
+                    await response.aread()
+                    self._raise_for_status(response)
+                async for raw_line in response.aiter_lines():
+                    line = raw_line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str:
+                        continue
+                    try:
+                        evt = json.loads(data_str)
+                    except json.JSONDecodeError:
+                        continue
+                    raw_usage = evt.get("usageMetadata") or {}
+                    if raw_usage:
+                        input_tokens = int(raw_usage.get("promptTokenCount", input_tokens) or 0)
+                        output_tokens = int(
+                            raw_usage.get("candidatesTokenCount", output_tokens) or 0
+                        )
+                    candidates = evt.get("candidates") or []
+                    if candidates:
+                        parts = (candidates[0].get("content") or {}).get("parts") or []
+                        for part in parts:
+                            text_piece = part.get("text")
+                            if text_piece:
+                                chunks.append(text_piece)
+                                yield text_piece
+
+        try:
+            if self._external_client is not None:
+                async for piece in _consume(self._external_client):
+                    yield piece
+            else:
+                async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                    async for piece in _consume(client):
+                        yield piece
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError(self.name, f"Request timed out: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise ProviderUnavailableError(self.name, f"HTTP error occurred: {exc}") from exc
+
+        latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        full_text = "".join(chunks)
+        if output_tokens == 0 and full_text:
+            output_tokens = max(1, len(full_text) // 4)
+        yield ProviderResult(
+            provider=self.name,
+            model=model,
+            content=full_text,
             usage=UsageMetrics(
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,

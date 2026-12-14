@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dali Multi-AI Kernel</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Crect width='100' height='100' rx='20' fill='%2309090B'/%3E%3Cg transform='rotate(90 50 50)' stroke='%23F8FAFC' stroke-width='5' stroke-linecap='round' stroke-linejoin='miter'%3E%3Ccircle cx='25' cy='50' r='12.5'/%3E%3Ccircle cx='75' cy='50' r='12.5'/%3E%3Cline x1='35.5' y1='43.2' x2='64.5' y2='56.8'/%3E%3Cline x1='35.5' y1='56.8' x2='64.5' y2='43.2'/%3E%3Cpath d='M 33.84 41.16 L 61 14 L 50 3 L 39 14 L 66.16 41.16'/%3E%3Cpath d='M 33.84 58.84 L 61 86 L 50 97 L 39 86 L 66.16 58.84'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #09090b;
@@ -161,6 +161,22 @@
       transition: color 0.12s, background 0.12s;
     }
     .sec-clear-btn:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+    .conv-search {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-family: inherit;
+      margin-bottom: 8px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .conv-search:focus { border-color: var(--border-strong); }
+    .conv-search::placeholder { color: var(--muted); }
+    .nav-item-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
     .nav-more {
       opacity: 0.65;
       background: transparent;
@@ -492,6 +508,41 @@
     .bubble ul, .bubble ol { padding-left: 20px; margin: 7px 0; }
     .bubble li + li { margin-top: 3px; }
     .bubble em { color: var(--text-soft); font-style: italic; }
+    .bubble a { color: #93c5fd; text-decoration: underline; text-underline-offset: 2px; }
+    .bubble a:hover { color: #bfdbfe; }
+    .bubble blockquote {
+      border-left: 3px solid var(--border-strong);
+      padding: 4px 12px;
+      margin: 8px 0;
+      color: var(--text-soft);
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 0 6px 6px 0;
+    }
+    .md-table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; }
+    .md-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .md-table th, .md-table td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; }
+    .md-table th { background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.78rem; }
+    .md-table tr:last-child td { border-bottom: none; }
+    .tok-cmt { color: #6b7280; font-style: italic; }
+    .tok-str { color: #a7f3d0; }
+    .tok-kw { color: #c4b5fd; font-weight: 500; }
+    .tok-num { color: #fcd34d; }
+    .stop-btn {
+      display: none;
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .stop-btn:hover { background: rgba(239, 68, 68, 0.24); color: #fecaca; }
+    .stop-btn.active { display: inline-flex; }
     .bubble .math-display { margin: 10px 0; overflow-x: auto; }
     .code-wrap { position: relative; margin: 10px 0; }
     .code-wrap pre { margin: 0; padding-top: 32px; }
@@ -1130,6 +1181,7 @@
             <span data-i18n="clearAll">Tümünü Sil</span>
           </button>
         </div>
+        <input type="search" class="conv-search" id="convSearchInput" data-i18n-placeholder="searchChats" placeholder="Sohbetlerde ara... (Ctrl+/)" />
         <div class="nav-list" id="conversationsList"></div>
       </div>
     </div>
@@ -1211,6 +1263,10 @@
           <div class="composer-actions">
             <button class="gear-btn" id="gearBtn" title="Gelişmiş ayarlar">
               <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button class="stop-btn" id="stopBtn" type="button">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
+              <span data-i18n="stop">Durdur</span>
             </button>
             <button class="send-btn" id="sendBtn">
               <span data-i18n="send">Gönder</span>
@@ -1389,6 +1445,8 @@
       share: `<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
       download: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
       trash: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
+      refresh: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
+      edit: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
     };
 
     const I18N = {
@@ -1404,6 +1462,8 @@
         autoActive: "Tam Otomatik Seçim aktif",
         manualMode: "Manuel mod:",
         send: "Gönder",
+        stop: "Durdur",
+        stoppedMsg: "Yanıt durduruldu",
         sending: "Yanıtlanıyor...",
         advModeLabel: "Yönlendirme Modu (Gelişmiş)",
         optAuto: "Otomatik (Önerilen)",
@@ -1470,6 +1530,10 @@
         toastExported: "Proje indirildi",
         toastImported: "Proje içe aktarıldı",
         toastImportErr: "Geçersiz proje JSON dosyası",
+        searchChats: "Sohbetlerde ara... (Ctrl+/)",
+        renamePrompt: "Yeni sohbet başlığı:",
+        regenerate: "Yeniden Üret",
+        regenerating: "Yeniden üretiliyor...",
         starters: [
           { ico: "code", t: "Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
           { ico: "layers", t: "Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
@@ -1489,6 +1553,8 @@
         autoActive: "Full Auto-Routing active",
         manualMode: "Manual mode:",
         send: "Send",
+        stop: "Stop",
+        stoppedMsg: "Response stopped",
         sending: "Thinking...",
         advModeLabel: "Routing Mode (Advanced)",
         optAuto: "Auto (Recommended)",
@@ -1555,6 +1621,10 @@
         toastExported: "Project downloaded",
         toastImported: "Project imported",
         toastImportErr: "Invalid project JSON file",
+        searchChats: "Search chats... (Ctrl+/)",
+        renamePrompt: "New chat title:",
+        regenerate: "Regenerate",
+        regenerating: "Regenerating...",
         starters: [
           { ico: "code", t: "Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
           { ico: "layers", t: "Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
@@ -1574,6 +1644,7 @@
     let sidePanelOpen = false;
     let sidePanelTab = "preview";
     let sidePanelState = null;
+    let activeAbortController = null;
 
     function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
 
@@ -1599,6 +1670,25 @@
       return escapeHtml(expr.trim());
     }
 
+    function highlightCode(rawCode, lang) {
+      const escaped = escapeHtml(rawCode);
+      const l = (lang || "").toLowerCase();
+      if (l === "text" || l === "txt" || l === "plain") return escaped;
+      const tokenRe = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;|&#39;(?:\\.|[^&]|&(?!#39;))*?&#39;|`[^`]*`|\b(?:def|class|return|async|await|import|from|as|if|elif|else|for|while|try|except|finally|with|yield|lambda|pass|raise|const|let|var|function|export|default|new|this|typeof|interface|type|SELECT|FROM|WHERE|JOIN|INSERT|INTO|VALUES|UPDATE|DELETE|CREATE|TABLE|ORDER|BY|GROUP|LIMIT|AND|OR|NOT|NULL|True|False|None|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b)/g;
+      return escaped.replace(tokenRe, (m) => {
+        if (m.startsWith("//") || m.startsWith("/*") || m.startsWith("#")) {
+          return `<span class="tok-cmt">${m}</span>`;
+        }
+        if (m.startsWith("&quot;") || m.startsWith("&#39;") || m.startsWith("`")) {
+          return `<span class="tok-str">${m}</span>`;
+        }
+        if (/^\d/.test(m)) {
+          return `<span class="tok-num">${m}</span>`;
+        }
+        return `<span class="tok-kw">${m}</span>`;
+      });
+    }
+
     function renderMarkdown(text) {
       const tokens = [];
       const stash = (html) => {
@@ -1609,11 +1699,11 @@
 
       let raw = String(text || "");
 
-      // 1. Stash fenced code blocks before escaping/math
+      // 1. Stash fenced code blocks with built-in XSS-safe syntax highlighting
       raw = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, langTag, code) => {
         const cleanLang = (langTag || "text").toLowerCase();
         return stash(
-          `<div class="code-wrap" data-lang="${escapeHtml(cleanLang)}"><span class="code-lang">${escapeHtml(cleanLang)}</span><div class="code-actions"><button type="button" class="code-preview-btn">${escapeHtml(t("preview"))}</button><button type="button" class="code-copy-btn">${escapeHtml(t("copy"))}</button></div><pre><code>${escapeHtml(code)}</code></pre></div>`
+          `<div class="code-wrap" data-lang="${escapeHtml(cleanLang)}"><span class="code-lang">${escapeHtml(cleanLang)}</span><div class="code-actions"><button type="button" class="code-preview-btn">${escapeHtml(t("preview"))}</button><button type="button" class="code-copy-btn">${escapeHtml(t("copy"))}</button></div><pre><code>${highlightCode(code, cleanLang)}</code></pre></div>`
         );
       });
 
@@ -1636,16 +1726,54 @@
       // 4. Escape remaining HTML safely
       let safe = escapeHtml(raw);
 
-      // 5. Inline code, bold, italic, headings, lists
+      // 5. Inline code & safe Markdown links (http/https only)
       safe = safe.replace(/`([^`]+)`/g, (_, c) => stash(`<code>${c}</code>`));
+      safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+        stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
+      );
+
+      // 6. Markdown tables
+      safe = safe.replace(
+        /(?:^\|.+\|\n\|[\s:|-]+\|\n(?:\|.+\|(?:\n|$))+)/gm,
+        (tableBlock) => {
+          const rows = tableBlock.trim().split("\n").map((r) =>
+            r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim())
+          );
+          if (rows.length < 2) return tableBlock;
+          const headHtml = rows[0].map((h) => `<th>${h}</th>`).join("");
+          const bodyHtml = rows.slice(2).map((r) =>
+            `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`
+          ).join("");
+          return stash(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
+        }
+      );
+
+      // 7. Blockquotes (&gt; ...)
+      safe = safe.replace(/(?:^&gt;\s?.+(?:\n|$))+/gm, (bq) => {
+        const inner = bq.trim().replace(/^&gt;\s?/gm, "").replace(/\n/g, "<br />");
+        return stash(`<blockquote>${inner}</blockquote>`);
+      });
+
+      // 8. Headings, bold, italic
       safe = safe.replace(/^###\s+(.+)$/gm, "<h3>$1</h3>");
       safe = safe.replace(/^##\s+(.+)$/gm, "<h2>$1</h2>");
       safe = safe.replace(/^#\s+(.+)$/gm, "<h1>$1</h1>");
       safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       safe = safe.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
-      safe = safe.replace(/^\s*[-*]\s+(.+)$/gm, "<li>$1</li>");
-      safe = safe.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
-      safe = safe.replace(/<\/ul>\s*<ul>/g, "");
+
+      // 9. Ordered lists (1. ...) and unordered lists (- / *)
+      safe = safe.replace(/(?:^\s*\d+\.\s+.+(?:\n|$))+/gm, (olBlock) => {
+        const items = olBlock.trim().split("\n").map((l) =>
+          `<li>${l.replace(/^\s*\d+\.\s+/, "")}</li>`
+        ).join("");
+        return stash(`<ol>${items}</ol>`);
+      });
+      safe = safe.replace(/(?:^\s*[-*]\s+.+(?:\n|$))+/gm, (ulBlock) => {
+        const items = ulBlock.trim().split("\n").map((l) =>
+          `<li>${l.replace(/^\s*[-*]\s+/, "")}</li>`
+        ).join("");
+        return stash(`<ul>${items}</ul>`);
+      });
 
       safe = safe
         .split(/\n{2,}/)
@@ -1654,6 +1782,7 @@
           if (
             trimmed.startsWith("<h") ||
             trimmed.startsWith("<ul>") ||
+            trimmed.startsWith("<ol>") ||
             trimmed.startsWith("@@TOK_")
           ) {
             return trimmed;
@@ -2155,12 +2284,33 @@
 
     async function loadConversations() {
       try {
-        const qs = activeProjectId ? `?project_id=${encodeURIComponent(activeProjectId)}` : "";
+        const params = new URLSearchParams();
+        if (activeProjectId) params.set("project_id", activeProjectId);
+        const searchEl = document.getElementById("convSearchInput");
+        if (searchEl && searchEl.value.trim()) params.set("q", searchEl.value.trim());
+        const qs = params.toString() ? `?${params.toString()}` : "";
         const res = await fetch(`/v1/conversations${qs}`, { headers: authHeaders() });
         if (!res.ok) return;
         conversations = await res.json();
         renderConversations();
       } catch (e) { console.error(e); }
+    }
+
+    async function renameConversation(conv) {
+      const next = window.prompt(t("renamePrompt"), conv.title);
+      if (!next || !next.trim() || next.trim() === conv.title) return;
+      const res = await fetch(`/v1/conversations/${conv.conversation_id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ title: next.trim() }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        if (activeConversationId === updated.conversation_id) {
+          document.getElementById("activeTitle").textContent = updated.title;
+        }
+        await loadConversations();
+      }
     }
 
     function renderConversations() {
@@ -2177,6 +2327,21 @@
         label.className = "nav-item-label";
         label.innerHTML = `${ICONS.chat}<span class="nav-item-text">${escapeHtml(c.title)}</span>`;
         label.addEventListener("click", () => openConversation(c.conversation_id));
+        label.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          renameConversation(c);
+        });
+
+        const acts = document.createElement("div");
+        acts.className = "nav-item-actions";
+        const ren = document.createElement("button");
+        ren.className = "nav-del";
+        ren.title = t("renamePrompt");
+        ren.innerHTML = ICONS.edit;
+        ren.addEventListener("click", (e) => {
+          e.stopPropagation();
+          renameConversation(c);
+        });
         const del = document.createElement("button");
         del.className = "nav-del";
         del.innerHTML = ICONS.x;
@@ -2186,8 +2351,11 @@
           if (activeConversationId === c.conversation_id) startNewChat();
           await loadConversations();
         });
+        acts.appendChild(ren);
+        acts.appendChild(del);
+
         item.appendChild(label);
-        item.appendChild(del);
+        item.appendChild(acts);
         list.appendChild(item);
       }
     }
@@ -2256,16 +2424,20 @@
       const bubble = document.createElement("div");
       bubble.className = "bubble";
 
-      if (msg.role === "user" && msg._attachments && msg._attachments.length) {
+      const msgAttachments = (msg._attachments && msg._attachments.length)
+        ? msg._attachments
+        : (msg.attachments && msg.attachments.length ? msg.attachments : []);
+      if (msg.role === "user" && msgAttachments.length) {
         const attRow = document.createElement("div");
         attRow.className = "msg-attachments";
-        msg._attachments.forEach((att) => {
-          if (att.kind === "image" && att._dataUrl) {
+        msgAttachments.forEach((att) => {
+          const dataUrl = att._dataUrl || (att.kind === "image" && att.data_base64 && IMAGE_MIMES.has((att.mime_type || "").toLowerCase()) ? `data:${att.mime_type};base64,${att.data_base64}` : null);
+          if (att.kind === "image" && dataUrl) {
             const img = document.createElement("img");
             img.className = "msg-att-img";
-            img.src = att._dataUrl;
+            img.src = dataUrl;
             img.alt = att.name;
-            img.addEventListener("click", () => openSidePanel({ type: "image", title: att.name, lang: att.mime_type, dataUrl: att._dataUrl, content: "" }));
+            img.addEventListener("click", () => openSidePanel({ type: "image", title: att.name, lang: att.mime_type, dataUrl, content: "" }));
             attRow.appendChild(img);
           } else {
             const doc = document.createElement("button");
@@ -2323,10 +2495,11 @@
         const modelsText = msg.models || (decision ? decision.selected_models.join(", ") : "");
         const mode = msg.execution_mode || (decision ? decision.execution_mode : "single");
         const latency = msg.latency_ms ? `${Math.round(msg.latency_ms)} ms` : "";
+        const costText = msg.cost_usd && Number(msg.cost_usd) > 0 ? `$${Number(msg.cost_usd).toFixed(4)}` : "";
 
         const summary = document.createElement("span");
         summary.className = "meta-summary";
-        summary.innerHTML = `${ICONS.sparkles}<span>${escapeHtml(modeLabel(mode))}${modelsText ? " · " + escapeHtml(modelsText) : ""}${latency ? " · " + escapeHtml(latency) : ""}</span>`;
+        summary.innerHTML = `${ICONS.sparkles}<span>${escapeHtml(modeLabel(mode))}${modelsText ? " · " + escapeHtml(modelsText) : ""}${latency ? " · " + escapeHtml(latency) : ""}${costText ? " · " + escapeHtml(costText) : ""}</span>`;
         meta.appendChild(summary);
 
         const copyBtn = document.createElement("button");
@@ -2353,6 +2526,14 @@
           }, "preview");
         });
         meta.appendChild(panelBtn);
+
+        if (activeConversationId && activeMessages.length && activeMessages[activeMessages.length - 1] === msg) {
+          const regenBtn = document.createElement("button");
+          regenBtn.className = "meta-btn";
+          regenBtn.innerHTML = `${ICONS.refresh}<span>${escapeHtml(t("regenerate"))}</span>`;
+          regenBtn.addEventListener("click", () => regenerateLastReply(regenBtn));
+          meta.appendChild(regenBtn);
+        }
 
         if (decision || msg.task_category) {
           const detBtn = document.createElement("button");
@@ -2383,6 +2564,39 @@
         }
       }
       return wrap;
+    }
+
+    async function regenerateLastReply(btn) {
+      if (!activeConversationId) return;
+      const errBanner = document.getElementById("errorBanner");
+      errBanner.textContent = "";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${ICONS.refresh}<span>${escapeHtml(t("regenerating"))}</span>`;
+      }
+      try {
+        const strat = document.getElementById("strategySelect").value;
+        const res = await fetch(`/v1/conversations/${activeConversationId}/regenerate`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ strategy: strat }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(`HTTP ${res.status}: ${err.detail || "Failed"}`);
+        }
+        const payload = await res.json();
+        if (activeMessages.length && activeMessages[activeMessages.length - 1].role === "assistant") {
+          activeMessages.pop();
+        }
+        activeMessages.push({ ...payload.assistant_message, _decision: payload.decision });
+        renderMessages();
+        loadConversations();
+        loadHealth();
+      } catch (e) {
+        errBanner.textContent = e.message || String(e);
+        renderMessages();
+      }
     }
 
     function renderMessages() {
@@ -2419,15 +2633,20 @@
       input.value = "";
       input.style.height = "auto";
       sendBtn.disabled = true;
-      sendBtn.querySelector("span").textContent = t("sending");
+      sendBtn.style.display = "none";
+      const stopBtn = document.getElementById("stopBtn");
+      if (stopBtn) stopBtn.classList.add("active");
+      activeAbortController = new AbortController();
 
       let liveWrap = null;
+      let streamedText = "";
       try {
         if (!activeConversationId) {
           const cRes = await fetch("/v1/conversations", {
             method: "POST",
             headers: authHeaders(),
             body: JSON.stringify({ title: t("newChat"), project_id: activeProjectId }),
+            signal: activeAbortController.signal,
           });
           if (!cRes.ok) {
             const err = await cRes.json().catch(() => ({}));
@@ -2457,6 +2676,7 @@
           method: "POST",
           headers: authHeaders(),
           body: JSON.stringify({ content, attachments: apiAttachments, strategy: strat }),
+          signal: activeAbortController.signal,
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -2466,7 +2686,6 @@
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
-        let streamedText = "";
         let currentEvent = "";
         let finalPayload = null;
 
@@ -2521,11 +2740,24 @@
           }
         }
       } catch (e) {
-        if (liveWrap) liveWrap.remove();
-        activeMessages.pop();
-        renderMessages();
-        errBanner.textContent = e.message || String(e);
+        if (e && e.name === "AbortError") {
+          if (streamedText) {
+            activeMessages.push({ role: "assistant", content: streamedText });
+            renderMessages();
+          } else if (liveWrap) {
+            liveWrap.remove();
+          }
+          showToast(t("stoppedMsg"));
+        } else {
+          if (liveWrap) liveWrap.remove();
+          activeMessages.pop();
+          renderMessages();
+          errBanner.textContent = e.message || String(e);
+        }
       } finally {
+        activeAbortController = null;
+        if (stopBtn) stopBtn.classList.remove("active");
+        sendBtn.style.display = "";
         sendBtn.disabled = false;
         sendBtn.querySelector("span").textContent = t("send");
       }
@@ -2624,6 +2856,9 @@
       document.getElementById("advPopover").classList.remove("open");
     });
     document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    document.getElementById("stopBtn").addEventListener("click", () => {
+      if (activeAbortController) activeAbortController.abort();
+    });
     document.getElementById("attachBtn").addEventListener("click", () => {
       document.getElementById("fileInput").click();
     });
@@ -2772,6 +3007,32 @@
       const menu = document.getElementById("projectMenu");
       if (menu && menu.classList.contains("open") && !menu.contains(e.target)) {
         closeProjectMenu();
+      }
+    });
+
+    let searchTimer = null;
+    const convSearchEl = document.getElementById("convSearchInput");
+    if (convSearchEl) {
+      convSearchEl.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadConversations(), 200);
+      });
+    }
+
+    // Global keyboard shortcuts: Ctrl+K (new chat), Ctrl+/ (search), Esc (close overlays)
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        startNewChat();
+        document.getElementById("promptInput").focus();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+        e.preventDefault();
+        if (convSearchEl) convSearchEl.focus();
+      } else if (e.key === "Escape") {
+        closeProjectMenu();
+        document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+        document.getElementById("advPopover").classList.remove("open");
+        if (sidePanelOpen) toggleSidePanel(false);
       }
     });
     document.getElementById("saveProjectBtn").addEventListener("click", async () => {

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -29,6 +28,8 @@ from api.schemas import (
     OpenAIUsage,
     OrchestrateRequest,
     OrchestrateResponse,
+    RegenerateRequest,
+    RenameConversationRequest,
     RevokeAPIKeyResponse,
     SendMessageRequest,
     SendMessageResponse,
@@ -110,6 +111,41 @@ def _format_stored_user_content(content: str, attachments: list[Attachment]) -> 
         return content
     names = ", ".join(a.name for a in attachments)
     return f"{content}\n\n[Attachments: {names}]"
+
+
+def _parse_openai_message(msg: OpenAIChatMessage) -> Message:
+    """Convert an OpenAI string or multimodal content array message into a kernel Message."""
+    if isinstance(msg.content, str):
+        return Message(role=Role(msg.role), content=msg.content)
+
+    text_parts: list[str] = []
+    attachments: list[Attachment] = []
+    for idx, part in enumerate(msg.content):
+        part_type = str(part.get("type", ""))
+        if part_type == "text":
+            txt = str(part.get("text", "")).strip()
+            if txt:
+                text_parts.append(txt)
+        elif part_type == "image_url":
+            raw_url = part.get("image_url", {})
+            url = raw_url.get("url", "") if isinstance(raw_url, dict) else str(raw_url)
+            if url.startswith("data:") and ";base64," in url:
+                header, b64 = url.split(";base64,", 1)
+                mime = header[5:].lower().strip()
+                attachments.append(
+                    Attachment(
+                        name=f"image-{idx + 1}",
+                        mime_type=mime,
+                        kind="image",
+                        data_base64=b64,
+                    )
+                )
+
+    if len(attachments) > 4:
+        raise HTTPException(status_code=400, detail="Maximum 4 attachments per message.")
+    _validate_attachments(attachments)
+    combined = "\n".join(text_parts).strip() or "Analyze the attached image(s)."
+    return Message(role=Role(msg.role), content=combined[:32_000], attachments=attachments)
 
 
 def _get_kernel(request: Request) -> AIKernel:
@@ -215,7 +251,7 @@ async def chat_completions(
 ) -> OpenAIChatResponse | StreamingResponse:
     kernel = _get_kernel(request)
     strategy = _VIRTUAL_MODEL_TO_STRATEGY.get(payload.model.lower(), RoutingStrategy.AUTO)
-    messages = [Message(role=Role(m.role), content=m.content) for m in payload.messages]
+    messages = [_parse_openai_message(m) for m in payload.messages]
     kernel_req = KernelRequest(
         messages=messages,
         strategy=strategy,
@@ -462,12 +498,110 @@ async def delete_all_conversations(
 async def list_conversations(
     request: Request,
     project_id: str | None = None,
+    q: str | None = Query(default=None, max_length=120),
     limit: int = Query(default=50, ge=1, le=100),
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
 ) -> list[ConversationRecord]:
-    """List persistent conversations, optionally filtered by project."""
-    return _get_store(request).list_conversations(
-        tenant.tenant_id, project_id=project_id, limit=limit
+    """List or search persistent conversations, optionally filtered by project."""
+    store = _get_store(request)
+    if q and q.strip():
+        return store.search_conversations(
+            tenant.tenant_id, q.strip(), project_id=project_id, limit=limit
+        )
+    return store.list_conversations(tenant.tenant_id, project_id=project_id, limit=limit)
+
+
+@router.patch(
+    "/v1/conversations/{conversation_id}",
+    response_model=ConversationRecord,
+    tags=["workspace"],
+)
+async def rename_conversation(
+    conversation_id: str,
+    payload: RenameConversationRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ConversationRecord:
+    """Rename an existing persistent conversation."""
+    updated = _get_store(request).rename_conversation(
+        tenant.tenant_id, conversation_id, payload.title.strip()
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return updated
+
+
+@router.post(
+    "/v1/conversations/{conversation_id}/regenerate",
+    response_model=SendMessageResponse,
+    tags=["workspace"],
+)
+async def regenerate_last_response(
+    conversation_id: str,
+    payload: RegenerateRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> SendMessageResponse:
+    """Drop the last assistant reply and regenerate a fresh response for the last user prompt."""
+    store = _get_store(request)
+    conv = store.get_conversation(tenant.tenant_id, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    store.delete_last_assistant_message(tenant.tenant_id, conversation_id)
+    history = store.get_chat_messages(tenant.tenant_id, conversation_id)
+    user_messages = [m for m in history if m.role == "user"]
+    if not user_messages:
+        raise HTTPException(status_code=400, detail="No user message found to regenerate.")
+
+    kernel_messages: list[Message] = []
+    if conv.project_id:
+        project = store.get_project(tenant.tenant_id, conv.project_id)
+        if project and project.system_prompt:
+            kernel_messages.append(Message(role=Role.SYSTEM, content=project.system_prompt))
+
+    for item in history[-20:]:
+        hist_atts = [Attachment.model_validate(a) for a in item.attachments[:4]]
+        kernel_messages.append(
+            Message(role=Role(item.role), content=item.content, attachments=hist_atts)
+        )
+
+    kernel_req = KernelRequest(
+        messages=kernel_messages,
+        strategy=payload.strategy,
+        tenant_id=tenant.tenant_id,
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
+    )
+    try:
+        result = await _get_kernel(request).execute(kernel_req)
+    except (ProviderError, RuntimeError) as exc:
+        logger.warning("Regenerate failed [request_id=%s]: %s", kernel_req.request_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Upstream AI providers are temporarily unavailable.",
+        ) from exc
+
+    assistant_msg = store.add_chat_message(
+        tenant_id=tenant.tenant_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content=result.content,
+        models=",".join(result.contributing_models),
+        task_category=result.decision.task_category.value,
+        execution_mode=result.decision.execution_mode,
+        cost_usd=result.usage.estimated_cost_usd,
+        latency_ms=result.usage.latency_ms,
+    )
+    _log_usage(store, tenant.tenant_id, result)
+    updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
+
+    return SendMessageResponse(
+        conversation=updated_conv,
+        user_message=user_messages[-1],
+        assistant_message=assistant_msg,
+        decision=result.decision,
+        usage=result.usage,
     )
 
 
@@ -547,7 +681,10 @@ async def send_conversation_message(
 
     history = store.get_chat_messages(tenant.tenant_id, conversation_id)
     for item in history[-20:]:
-        kernel_messages.append(Message(role=Role(item.role), content=item.content))
+        hist_atts = [Attachment.model_validate(a) for a in item.attachments[:4]]
+        kernel_messages.append(
+            Message(role=Role(item.role), content=item.content, attachments=hist_atts)
+        )
     kernel_messages.append(
         Message(role=Role.USER, content=payload.content, attachments=payload.attachments)
     )
@@ -575,6 +712,7 @@ async def send_conversation_message(
         conversation_id=conversation_id,
         role="user",
         content=_format_stored_user_content(payload.content, payload.attachments),
+        attachments=[a.model_dump() for a in payload.attachments],
     )
     assistant_msg = store.add_chat_message(
         tenant_id=tenant.tenant_id,
@@ -622,7 +760,10 @@ async def stream_conversation_message(
 
     history = store.get_chat_messages(tenant.tenant_id, conversation_id)
     for item in history[-20:]:
-        kernel_messages.append(Message(role=Role(item.role), content=item.content))
+        hist_atts = [Attachment.model_validate(a) for a in item.attachments[:4]]
+        kernel_messages.append(
+            Message(role=Role(item.role), content=item.content, attachments=hist_atts)
+        )
     kernel_messages.append(
         Message(role=Role.USER, content=payload.content, attachments=payload.attachments)
     )
@@ -658,8 +799,13 @@ async def stream_conversation_message(
             yield _sse("error", {"detail": "Upstream AI providers are temporarily unavailable."})
             return
 
+        result: KernelResponse | None = None
         try:
-            result = await kernel.execute(kernel_req)
+            async for item in kernel.execute_stream(kernel_req):
+                if isinstance(item, str):
+                    yield _sse("chunk", {"delta": item})
+                else:
+                    result = item
         except (ProviderError, RuntimeError) as exc:
             logger.warning(
                 "Stream execution failed [request_id=%s]: %s", kernel_req.request_id, exc
@@ -667,11 +813,16 @@ async def stream_conversation_message(
             yield _sse("error", {"detail": "Upstream AI providers are temporarily unavailable."})
             return
 
+        if result is None:
+            yield _sse("error", {"detail": "Upstream AI providers returned an empty response."})
+            return
+
         user_msg = store.add_chat_message(
             tenant_id=tenant.tenant_id,
             conversation_id=conversation_id,
             role="user",
             content=_format_stored_user_content(payload.content, payload.attachments),
+            attachments=[a.model_dump() for a in payload.attachments],
         )
         assistant_msg = store.add_chat_message(
             tenant_id=tenant.tenant_id,
@@ -686,12 +837,6 @@ async def stream_conversation_message(
         )
         _log_usage(store, tenant.tenant_id, result)
         updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
-
-        # Stream content in smooth slices for responsive reading UX
-        chunk_size = 32
-        for idx in range(0, len(result.content), chunk_size):
-            yield _sse("chunk", {"delta": result.content[idx : idx + chunk_size]})
-            await asyncio.sleep(0.008)
 
         final_payload = SendMessageResponse(
             conversation=updated_conv,

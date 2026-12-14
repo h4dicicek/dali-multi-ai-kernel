@@ -54,7 +54,5 @@ async def stream_kernel_response(
     for idx in range(0, len(result.content), chunk_size):
         piece = result.content[idx : idx + chunk_size]
         yield format_sse_chunk(chunk_id=chunk_id, model=model, created=created, content=piece)
-        yield format_sse_chunk(
-            chunk_id=chunk_id, model=model, created=created, finish_reason="stop"
-        )
+    yield format_sse_chunk(chunk_id=chunk_id, model=model, created=created, finish_reason="stop")
     yield "data: [DONE]\n\n"

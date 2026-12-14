@@ -6,9 +6,9 @@ Kept strictly separate from kernel internals (see ADR-001).
 from __future__ import annotations
 
 import time
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from kernel.types import (
     Attachment,
@@ -70,7 +70,17 @@ class OrchestrateResponse(BaseModel):
 
 class OpenAIChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
-    content: str = Field(min_length=1, max_length=32_000)
+    content: str | list[dict[str, Any]]
+
+    @field_validator("content")
+    @classmethod
+    def _validate_content(cls, value: str | list[dict[str, Any]]) -> str | list[dict[str, Any]]:
+        if isinstance(value, str):
+            if not (1 <= len(value) <= 32_000):
+                raise ValueError("Message content must be between 1 and 32,000 characters.")
+        elif not value or len(value) > 16:
+            raise ValueError("Multimodal content array must contain between 1 and 16 parts.")
+        return value
 
 
 class OpenAIChatRequest(BaseModel):
@@ -166,6 +176,16 @@ class ImportProjectRequest(BaseModel):
 class CreateConversationRequest(BaseModel):
     title: str = Field(default="New Chat", min_length=1, max_length=120)
     project_id: str | None = Field(default=None, max_length=64)
+
+
+class RenameConversationRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
+class RegenerateRequest(BaseModel):
+    strategy: RoutingStrategy = RoutingStrategy.AUTO
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, gt=0, le=8192)
 
 
 class ConversationDetailResponse(BaseModel):

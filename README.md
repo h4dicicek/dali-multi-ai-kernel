@@ -18,10 +18,10 @@
 ## Why Dali Multi-AI Kernel?
 
 - **Zero-Choice Auto-Orchestration (`AUTO`):** Simple questions route to the fastest model; complex coding/math shifts automatically into **Critic-Refiner** (Producer + independent Reviewer); complex architecture/analysis shifts into **Multi-AI Synthesis** (parallel providers merged into one refined answer).
-- **Provider-Agnostic & Data-Driven (`models.json`):** Native async `httpx` adapters (zero bloated SDKs) for **OpenAI**, **Anthropic (Claude)**, **Google Gemini**, **DeepSeek**, **Groq**, **OpenRouter (`:free` tier supported)**, and **local Ollama** — plus a zero-key **`MockProvider`** for instant local testing.
-- **Fault Tolerance Built In:** Per-provider **Circuit Breaker** + automatic cross-provider fallback + tenant-isolated **TTL Response Cache** (`0 ms` / `$0.00` on repeated prompts).
-- **Built-In Workspace UI (`http://localhost:8000`):** Matte-black ChatGPT/Claude-inspired interface with **Projects** (custom system instructions), **persistent SQLite conversation history**, **live SSE stage streaming**, **KaTeX math rendering**, one-click code copy, expandable **Routing Decision X-Ray**, and **TR / EN** localization.
-- **SaaS & Security Ready:** SHA-256 hashed `ak_live_...` API keys, sliding-window rate limiting (`HTTP 429`), real USD cost metering & calendar-month budget caps (`HTTP 402`), admin brute-force protection, HTTP security headers, structured JSON access logs, and **55+ automated unit & security tests**.
+- **Real Token Streaming & Multimodal Routing:** Native provider-level SSE token streaming (`OpenAI`, `Anthropic`, `Gemini`, `OpenRouter`, `Groq`, `DeepSeek`, `Ollama`), vision/PDF-aware model routing (`supports_vision` / `supports_pdf`), persistent SQLite attachment storage, and OpenAI multimodal array content support.
+- **Fault Tolerance Built In:** Per-provider **Circuit Breaker** (ignoring non-retryable 4xx client errors) + automatic cross-provider fallback + tenant-isolated **TTL Response Cache** (`0 ms` / `$0.00` on repeated prompts).
+- **Built-In Workspace UI (`http://localhost:8000`):** Matte-black ChatGPT/Claude-inspired interface with **Projects** (export `.json`/`.md`, import `.json`, share), **multimodal file/image upload** (click, drag-and-drop, `Ctrl+V` paste), **Right Side Live Preview Panel** (sandboxed HTML/SVG iframe, source download, Routing Decision X-Ray), **rich Markdown** (tables, ordered lists, blockquotes, safe links, built-in syntax highlighting, KaTeX math), **Stop / Regenerate**, chat search & rename, keyboard shortcuts (`Ctrl+K`, `Ctrl+/`, `Esc`), and **TR / EN** localization.
+- **SaaS & Security Ready:** SHA-256 hashed `ak_live_...` API keys, sliding-window rate limiting (`HTTP 429`), real USD cost metering & calendar-month budget caps (`HTTP 402`), 25 MB payload limit (`HTTP 413`), strict attachment MIME allowlist, KaTeX SRI hashes, HTTP security headers, structured JSON access logs, and **70+ automated unit, streaming & security tests**.
 
 ---
 
@@ -87,7 +87,7 @@ dali-multi-ai-kernel/
 │   │   └── orchestrator/           # ResponseSynthesizer + AIKernel
 │   ├── saas/                       # Thread-safe SQLite store (WAL) & sliding-window rate limiter
 │   └── api/                        # Thin FastAPI gateway, SSE streaming, security middleware & UI
-└── tests/                          # 55+ unit, API, SaaS, streaming & security regression tests
+└── tests/                          # 70+ unit, API, SaaS, streaming, attachment & security tests
 ```
 
 ---
@@ -102,8 +102,10 @@ dali-multi-ai-kernel/
 | `POST` | `/v1/orchestrate` | Smart routing / synthesis / critic with full Routing Decision X-Ray |
 | `POST` | `/v1/chat/completions` | **OpenAI SDK-compatible** endpoint (`model: "auto"`, `"auto:synthesize"`, `"auto:critic"`, `stream: true`) |
 | `GET/POST/DELETE` | `/v1/projects` | Tenant-scoped Projects with shared system instructions |
-| `GET/POST/DELETE` | `/v1/conversations` | Persistent conversations & message history |
-| `POST` | `/v1/conversations/{id}/messages/stream` | Live SSE streaming (routing stage status + text chunks + persisted record) |
+| `GET` / `POST` | `/v1/projects/{id}/export` & `/v1/projects/import` | Export/import full projects (with conversations & messages) as JSON |
+| `GET/POST/PATCH/DELETE` | `/v1/conversations` | Persistent conversations, search (`?q=`), rename, and bulk clear |
+| `POST` | `/v1/conversations/{id}/messages/stream` | Real token SSE streaming with multimodal attachments & persisted records |
+| `POST` | `/v1/conversations/{id}/regenerate` | Regenerate the latest assistant response with updated routing |
 | `GET` | `/v1/usage` & `/v1/usage/history` | Aggregated cost/token summary & recent execution logs |
 | `GET/POST/DELETE` | `/v1/admin/keys` | Admin API key issuance (`ak_live_...`), budget caps & revocation (`X-Admin-Key`) |
 

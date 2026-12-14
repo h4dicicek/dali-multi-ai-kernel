@@ -29,6 +29,8 @@ class ModelProfile(BaseModel):
     cost_per_1k_output: float = Field(default=0.002, ge=0.0)
     speed_score: float = Field(default=0.7, ge=0.0, le=1.0)
     context_window: int = Field(default=128_000, gt=0)
+    supports_vision: bool = False
+    supports_pdf: bool = False
 
     def capability_for(self, category: TaskCategory) -> float:
         """Return capability score (0.0-1.0) for a task category, defaulting to GENERAL."""
@@ -102,6 +104,8 @@ def create_default_registry(catalog_path: str | Path | None = None) -> ModelRegi
                 cost_per_1k_output=0.01,
                 speed_score=0.78,
                 context_window=1_050_000,
+                supports_vision=True,
+                supports_pdf=True,
             ),
             ModelProfile(
                 model_id="anthropic/claude-opus-5-5",
@@ -112,6 +116,8 @@ def create_default_registry(catalog_path: str | Path | None = None) -> ModelRegi
                 cost_per_1k_output=0.025,
                 speed_score=0.68,
                 context_window=1_000_000,
+                supports_vision=True,
+                supports_pdf=True,
             ),
             ModelProfile(
                 model_id="gemini/gemini-4-hydrogen",

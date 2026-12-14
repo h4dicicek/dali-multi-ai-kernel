@@ -8,7 +8,7 @@ sub-calls (supporting future SaaS metering).
 from __future__ import annotations
 
 from kernel.providers import BaseProvider, ProviderResult
-from kernel.types import KernelRequest, Message, Role, UsageMetrics
+from kernel.types import Attachment, KernelRequest, Message, Role, UsageMetrics
 
 _SYNTHESIS_SYSTEM_PROMPT = (
     "You are an expert AI response synthesizer. You will receive a user's original "
@@ -31,14 +31,39 @@ _CRITIC_SYSTEM_PROMPT = (
 class ResponseSynthesizer:
     """Merges multiple provider results into one unified response."""
 
+    @staticmethod
+    def _extract_context(original_request: KernelRequest) -> tuple[str, list[Attachment]]:
+        """Preserve system instructions, recent conversation history, and user attachments."""
+        system_msgs = [m.content for m in original_request.messages if m.role == Role.SYSTEM]
+        non_system = [m for m in original_request.messages if m.role != Role.SYSTEM]
+
+        prior_turns = non_system[:-1][-8:] if len(non_system) > 1 else []
+        last_attachments: list[Attachment] = []
+        for msg in reversed(original_request.messages):
+            if msg.role == Role.USER:
+                last_attachments = list(msg.attachments)
+                break
+
+        blocks: list[str] = []
+        if system_msgs:
+            joined_sys = "\n".join(system_msgs)
+            blocks.append(f"<project_instructions>\n{joined_sys}\n</project_instructions>")
+        if prior_turns:
+            history_lines = [f"{m.role.value}: {m.content[:800]}" for m in prior_turns]
+            joined_hist = "\n".join(history_lines)
+            blocks.append(f"<conversation_history>\n{joined_hist}\n</conversation_history>")
+        blocks.append(f"Original user request:\n{original_request.last_user_message}")
+        return "\n\n".join(blocks), last_attachments
+
     def build_synthesis_request(
         self,
         original_request: KernelRequest,
         results: list[ProviderResult],
     ) -> KernelRequest:
         """Build a structured synthesis prompt containing all candidate responses."""
+        context_text, attachments = self._extract_context(original_request)
         sections = [
-            f"Original user request:\n{original_request.last_user_message}\n",
+            f"{context_text}\n",
             "Candidate responses from different AI models:",
         ]
         for idx, res in enumerate(results, start=1):
@@ -52,7 +77,7 @@ class ResponseSynthesizer:
         return KernelRequest(
             messages=[
                 Message(role=Role.SYSTEM, content=_SYNTHESIS_SYSTEM_PROMPT),
-                Message(role=Role.USER, content="\n".join(sections)),
+                Message(role=Role.USER, content="\n".join(sections), attachments=attachments),
             ],
             request_id=original_request.request_id,
             tenant_id=original_request.tenant_id,
@@ -86,8 +111,9 @@ class ResponseSynthesizer:
         draft_result: ProviderResult,
     ) -> KernelRequest:
         """Build a review-and-refine prompt for the Critic model."""
+        context_text, attachments = self._extract_context(original_request)
         prompt = (
-            f"Original user request:\n{original_request.last_user_message}\n\n"
+            f"{context_text}\n\n"
             f'<draft_response model="{draft_result.provider}/{draft_result.model}">\n'
             f"{draft_result.content}\n"
             "</draft_response>\n\n"
@@ -96,7 +122,7 @@ class ResponseSynthesizer:
         return KernelRequest(
             messages=[
                 Message(role=Role.SYSTEM, content=_CRITIC_SYSTEM_PROMPT),
-                Message(role=Role.USER, content=prompt),
+                Message(role=Role.USER, content=prompt, attachments=attachments),
             ],
             request_id=original_request.request_id,
             tenant_id=original_request.tenant_id,
