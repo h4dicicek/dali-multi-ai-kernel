@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Orchestration Kernel</title>
+  <title>Dali Multi-AI Kernel</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <style>
@@ -375,6 +375,43 @@
     .bubble li + li { margin-top: 3px; }
     .bubble em { color: var(--text-soft); font-style: italic; }
     .bubble .math-display { margin: 10px 0; overflow-x: auto; }
+    .code-wrap { position: relative; margin: 10px 0; }
+    .code-wrap pre { margin: 0; padding-top: 32px; }
+    .code-copy-btn {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .code-copy-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+    .live-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.83rem;
+      color: var(--text-soft);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 999px;
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.25; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
 
     /* Subtle AI Transparency Row */
     .ai-meta {
@@ -622,7 +659,7 @@
           <div class="brand-mark">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
           </div>
-          <span>AI Kernel</span>
+          <span>Dali Kernel</span>
         </div>
         <div class="lang-switch">
           <button class="lang-btn active" data-lang="tr">TR</button>
@@ -1010,7 +1047,9 @@
 
       // 1. Stash fenced code blocks before escaping/math
       raw = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) =>
-        stash(`<pre><code>${escapeHtml(code)}</code></pre>`)
+        stash(
+          `<div class="code-wrap"><button type="button" class="code-copy-btn">${escapeHtml(t("copy"))}</button><pre><code>${escapeHtml(code)}</code></pre></div>`
+        )
       );
 
       // 2. Stash display math ($$...$$ and \[...\])
@@ -1271,6 +1310,14 @@
       const bubble = document.createElement("div");
       bubble.className = "bubble";
       bubble.innerHTML = msg.role === "user" ? escapeHtml(msg.content) : renderMarkdown(msg.content);
+      bubble.querySelectorAll(".code-copy-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const codeEl = btn.parentElement.querySelector("code");
+          if (codeEl) navigator.clipboard.writeText(codeEl.textContent || "");
+          btn.textContent = t("copied");
+          setTimeout(() => { btn.textContent = t("copy"); }, 1400);
+        });
+      });
       wrap.appendChild(bubble);
 
       if (msg.role === "assistant") {
@@ -1346,9 +1393,11 @@
       if (!content) return;
 
       input.value = "";
+      input.style.height = "auto";
       sendBtn.disabled = true;
       sendBtn.querySelector("span").textContent = t("sending");
 
+      let liveWrap = null;
       try {
         if (!activeConversationId) {
           const cRes = await fetch("/v1/conversations", {
@@ -1365,34 +1414,81 @@
         }
 
         activeMessages.push({ role: "user", content });
-        activeMessages.push({ role: "assistant", content: t("thinking") });
         renderMessages();
 
+        // Append a live streaming placeholder bubble
+        const col = document.getElementById("chatCol");
+        liveWrap = document.createElement("div");
+        liveWrap.className = "msg ai";
+        const liveBubble = document.createElement("div");
+        liveBubble.className = "bubble";
+        liveBubble.innerHTML = `<div class="live-status"><span class="pulse-dot"></span><span>${escapeHtml(t("thinking"))}</span></div>`;
+        liveWrap.appendChild(liveBubble);
+        col.appendChild(liveWrap);
+        const scroller = document.getElementById("chatScroll");
+        scroller.scrollTop = scroller.scrollHeight;
+
         const strat = document.getElementById("strategySelect").value;
-        const mRes = await fetch(`/v1/conversations/${activeConversationId}/messages`, {
+        const res = await fetch(`/v1/conversations/${activeConversationId}/messages/stream`, {
           method: "POST",
           headers: authHeaders(),
           body: JSON.stringify({ content, strategy: strat }),
         });
-        const data = await mRes.json();
-        if (!mRes.ok) throw new Error(`HTTP ${mRes.status}: ${data.detail || "Failed"}`);
-
-        activeMessages.pop();
-        activeMessages.pop();
-        activeMessages.push(data.user_message);
-        const aiMsg = { ...data.assistant_message, _decision: data.decision };
-        activeMessages.push(aiMsg);
-
-        document.getElementById("activeTitle").textContent = data.conversation.title;
-        renderMessages();
-        loadConversations();
-        loadHealth();
-      } catch (e) {
-        if (activeMessages.length >= 2) {
-          activeMessages.pop();
-          activeMessages.pop();
-          renderMessages();
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(`HTTP ${res.status}: ${err.detail || "Failed"}`);
         }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let currentEvent = "";
+        let finalPayload = null;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const rawLine of lines) {
+            const line = rawLine.trimEnd();
+            if (line.startsWith("event: ")) {
+              currentEvent = line.slice(7).trim();
+            } else if (line.startsWith("data: ")) {
+              const payload = JSON.parse(line.slice(6));
+              if (currentEvent === "status") {
+                const models = (payload.selected_models || []).join(", ");
+                const label = `${modeLabel(payload.execution_mode)} · ${payload.task_category} · ${models}`;
+                liveBubble.innerHTML = `<div class="live-status"><span class="pulse-dot"></span><span>${escapeHtml(label)}</span></div>`;
+              } else if (currentEvent === "chunk") {
+                streamedText += payload.delta || "";
+                liveBubble.innerHTML = renderMarkdown(streamedText);
+                scroller.scrollTop = scroller.scrollHeight;
+              } else if (currentEvent === "error") {
+                throw new Error(payload.detail || "Upstream error");
+              } else if (currentEvent === "done") {
+                finalPayload = payload;
+              }
+            }
+          }
+        }
+
+        if (finalPayload) {
+          activeMessages.pop();
+          activeMessages.push(finalPayload.user_message);
+          activeMessages.push({ ...finalPayload.assistant_message, _decision: finalPayload.decision });
+          document.getElementById("activeTitle").textContent = finalPayload.conversation.title;
+          renderMessages();
+          loadConversations();
+          loadHealth();
+        }
+      } catch (e) {
+        if (liveWrap) liveWrap.remove();
+        activeMessages.pop();
+        renderMessages();
         errBanner.textContent = e.message || String(e);
       } finally {
         sendBtn.disabled = false;
@@ -1493,7 +1589,12 @@
       document.getElementById("advPopover").classList.remove("open");
     });
     document.getElementById("sendBtn").addEventListener("click", sendMessage);
-    document.getElementById("promptInput").addEventListener("keydown", (e) => {
+    const promptEl = document.getElementById("promptInput");
+    promptEl.addEventListener("input", () => {
+      promptEl.style.height = "auto";
+      promptEl.style.height = Math.min(promptEl.scrollHeight, 160) + "px";
+    });
+    promptEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
     });
     document.getElementById("openNewProjectBtn").addEventListener("click", () => openModal("projectModal"));

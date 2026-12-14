@@ -32,11 +32,12 @@ def create_app(
     )
 
     app = FastAPI(
-        title="AI Orchestration Kernel API",
+        title="Dali Multi-AI Kernel API",
         description=(
-            "Unified multi-AI API with smart routing, parallel synthesis, and automatic fallback."
+            "Unified multi-AI API with zero-choice smart routing, parallel synthesis, "
+            "critic-refiner verification, and automatic fallback."
         ),
-        version="0.4.2",
+        version="1.0.0",
         docs_url="/docs" if show_docs else None,
         redoc_url="/redoc" if show_docs else None,
         openapi_url="/openapi.json" if show_docs else None,

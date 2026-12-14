@@ -108,3 +108,29 @@ def test_workspace_cross_tenant_isolation() -> None:
         == 404
     )
     assert client.delete(f"/v1/projects/{p_a['project_id']}", headers=headers_b).status_code == 404
+
+
+def test_conversation_live_stage_sse_stream() -> None:
+    client, _ = _make_workspace_client(auth_enabled=False)
+    conv = client.post("/v1/conversations", json={"title": "New Chat"}).json()
+    conv_id = conv["conversation_id"]
+
+    events: list[str] = []
+    with client.stream(
+        "POST",
+        f"/v1/conversations/{conv_id}/messages/stream",
+        json={"content": "What is DNS?"},
+    ) as resp:
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        for line in resp.iter_lines():
+            if line.startswith("event: "):
+                events.append(line.removeprefix("event: ").strip())
+
+    assert "status" in events
+    assert "chunk" in events
+    assert events[-1] == "done"
+
+    detail = client.get(f"/v1/conversations/{conv_id}").json()
+    assert len(detail["messages"]) == 2
+    assert detail["conversation"]["title"] == "What is DNS?"

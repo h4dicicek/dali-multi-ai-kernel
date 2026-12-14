@@ -1,7 +1,7 @@
 services:
-  ai-kernel-api:
+  dali-kernel-api:
     build: .
-    container_name: ai-combining-tool-api
+    container_name: dali-multi-ai-kernel-api
     ports:
       - "8000:8000"
     env_file:

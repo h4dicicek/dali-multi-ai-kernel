@@ -88,8 +88,12 @@ class AIKernel:
         all_calls = [draft]
 
         # Pick a critic from a different provider than the producer that succeeded
+        # Cap at 2 distinct critic attempts so a slow/failing provider never stalls the user
         critic_candidates = [critic_id] + [m for m in ranked_model_ids if m != critic_id]
+        attempts = 0
         for candidate_id in critic_candidates:
+            if attempts >= 2:
+                break
             critic_profile = self.registry.get(candidate_id)
             if (
                 critic_profile is None
@@ -97,6 +101,7 @@ class AIKernel:
                 or critic_profile.provider not in self.providers
             ):
                 continue
+            attempts += 1
             try:
                 refined = await self.synthesizer.critique_and_refine(
                     request,

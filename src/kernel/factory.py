@@ -73,7 +73,7 @@ def build_providers_from_settings(settings: Settings) -> dict[str, BaseProvider]
             name="ollama",
             api_key="",
             base_url=settings.ollama_base_url,
-            timeout_seconds=timeout,
+            timeout_seconds=settings.ollama_timeout_seconds,
         )
 
     if not providers and settings.use_mock_when_unconfigured:

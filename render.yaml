@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ai-orchestration-kernel
+    name: dali-multi-ai-kernel
     runtime: docker
     plan: free
     healthCheckPath: /health

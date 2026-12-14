@@ -29,7 +29,7 @@ def test_playground_html_served_at_root() -> None:
 
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
-    assert "AI Orchestration Kernel" in resp.text
+    assert "Dali Multi-AI Kernel" in resp.text
 
 
 def test_health_endpoint() -> None:

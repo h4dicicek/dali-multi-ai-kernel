@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ai-combining-tool"
-version = "0.1.0"
-description = "Multi-AI Orchestration Kernel with Smart Routing, Synthesis and Fallback"
+name = "dali-multi-ai-kernel"
+version = "1.0.0"
+description = "Dali Multi-AI Kernel: Zero-choice multi-AI orchestration engine, OpenAI-compatible gateway, and workspace UI"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

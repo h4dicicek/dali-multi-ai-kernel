@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -457,4 +460,111 @@ async def send_conversation_message(
         assistant_message=assistant_msg,
         decision=result.decision,
         usage=result.usage,
+    )
+
+
+@router.post("/v1/conversations/{conversation_id}/messages/stream", tags=["workspace"])
+async def stream_conversation_message(
+    conversation_id: str,
+    payload: SendMessageRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> StreamingResponse:
+    """Stream live routing stages, text chunks, and final persisted response over SSE."""
+    store = _get_store(request)
+    conv = store.get_conversation(tenant.tenant_id, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    kernel = _get_kernel(request)
+    kernel_messages: list[Message] = []
+    if conv.project_id:
+        project = store.get_project(tenant.tenant_id, conv.project_id)
+        if project and project.system_prompt:
+            kernel_messages.append(Message(role=Role.SYSTEM, content=project.system_prompt))
+
+    history = store.get_chat_messages(tenant.tenant_id, conversation_id)
+    for item in history[-20:]:
+        kernel_messages.append(Message(role=Role(item.role), content=item.content))
+    kernel_messages.append(Message(role=Role.USER, content=payload.content))
+
+    kernel_req = KernelRequest(
+        messages=kernel_messages,
+        strategy=payload.strategy,
+        tenant_id=tenant.tenant_id,
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
+    )
+
+    def _sse(event: str, data: dict[str, object]) -> str:
+        return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+    async def _event_stream() -> AsyncIterator[str]:
+        try:
+            preview = kernel.router.route(
+                kernel_req,
+                available_providers=set(kernel.providers.keys()),
+            )
+            yield _sse(
+                "status",
+                {
+                    "stage": "executing",
+                    "task_category": preview.task_category.value,
+                    "execution_mode": preview.execution_mode,
+                    "selected_models": preview.selected_models,
+                },
+            )
+        except RuntimeError as exc:
+            logger.warning("Pre-route failed [request_id=%s]: %s", kernel_req.request_id, exc)
+            yield _sse("error", {"detail": "Upstream AI providers are temporarily unavailable."})
+            return
+
+        try:
+            result = await kernel.execute(kernel_req)
+        except (ProviderError, RuntimeError) as exc:
+            logger.warning(
+                "Stream execution failed [request_id=%s]: %s", kernel_req.request_id, exc
+            )
+            yield _sse("error", {"detail": "Upstream AI providers are temporarily unavailable."})
+            return
+
+        user_msg = store.add_chat_message(
+            tenant_id=tenant.tenant_id,
+            conversation_id=conversation_id,
+            role="user",
+            content=payload.content,
+        )
+        assistant_msg = store.add_chat_message(
+            tenant_id=tenant.tenant_id,
+            conversation_id=conversation_id,
+            role="assistant",
+            content=result.content,
+            models=",".join(result.contributing_models),
+            task_category=result.decision.task_category.value,
+            execution_mode=result.decision.execution_mode,
+            cost_usd=result.usage.estimated_cost_usd,
+            latency_ms=result.usage.latency_ms,
+        )
+        _log_usage(store, tenant.tenant_id, result)
+        updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
+
+        # Stream content in smooth slices for responsive reading UX
+        chunk_size = 32
+        for idx in range(0, len(result.content), chunk_size):
+            yield _sse("chunk", {"delta": result.content[idx : idx + chunk_size]})
+            await asyncio.sleep(0.008)
+
+        final_payload = SendMessageResponse(
+            conversation=updated_conv,
+            user_message=user_msg,
+            assistant_message=assistant_msg,
+            decision=result.decision,
+            usage=result.usage,
+        )
+        yield _sse("done", final_payload.model_dump())
+
+    return StreamingResponse(
+        _event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache"},
     )

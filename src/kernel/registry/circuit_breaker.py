@@ -15,7 +15,11 @@ class CircuitState(StrEnum):
 
 
 class CircuitBreaker:
-    def __init__(self, failure_threshold: int = 3, recovery_timeout_seconds: float = 30.0) -> None:
+    def __init__(
+        self,
+        failure_threshold: int = 2,
+        recovery_timeout_seconds: float = 30.0,
+    ) -> None:
         self.failure_threshold = failure_threshold
         self.recovery_timeout_seconds = recovery_timeout_seconds
         self._failures: dict[str, int] = {}

@@ -33,7 +33,8 @@ class Settings(BaseSettings):
 
     # Operational settings
     models_catalog_path: str = "models.json"
-    request_timeout_seconds: float = 30.0
+    request_timeout_seconds: float = 15.0
+    ollama_timeout_seconds: float = 60.0
     use_mock_when_unconfigured: bool = True
     app_env: str = "development"
     log_level: str = "INFO"

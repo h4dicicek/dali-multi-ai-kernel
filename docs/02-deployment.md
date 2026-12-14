@@ -18,7 +18,7 @@ This guide covers deploying the **AI Orchestration Kernel & SaaS Gateway** to th
 This repository includes a ready-to-use `render.yaml` Blueprint:
 
 1. Push your repository to GitHub.
-2. Go to **Render Dashboard -> New -> Blueprint** and select `ai-combining-tool`.
+2. Go to **Render Dashboard -> New -> Blueprint** and select `dali-multi-ai-kernel`.
 3. Render automatically reads `render.yaml`, builds the `Dockerfile`, generates a strong `ADMIN_API_KEY`, and enables `/health` checks.
 4. Paste your provider API keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, etc.) when prompted and click **Apply**.
 5. Once live, open `https://<your-service>.onrender.com` -> **Admin Keys** tab -> paste your `ADMIN_API_KEY` from Render Environment settings -> issue `ak_live_...` keys for your early users!
@@ -37,8 +37,8 @@ This repository includes a ready-to-use `render.yaml` Blueprint:
 ## Option 3: Self-Host on a VPS (Docker Compose)
 
 ```bash
-git clone https://github.com/h4dicicek/ai-combining-tool.git
-cd ai-combining-tool
+git clone https://github.com/h4dicicek/dali-multi-ai-kernel.git
+cd dali-multi-ai-kernel
 cp .env.example .env
 # Edit .env: set AUTH_ENABLED=true, ADMIN_API_KEY, and provider API keys
 docker compose up -d --build
