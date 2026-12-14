@@ -425,7 +425,7 @@
       gap: 24px;
     }
     .welcome {
-      margin-top: 9vh;
+      margin-top: 18vh;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -434,30 +434,6 @@
     }
     .welcome h1 { font-size: 1.55rem; font-weight: 600; letter-spacing: -0.025em; }
     .welcome p { max-width: 500px; color: var(--muted); font-size: 0.92rem; }
-    .starter-grid {
-      margin-top: 14px;
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-    @media (max-width: 640px) { .starter-grid { grid-template-columns: 1fr; } }
-    .starter-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 15px;
-      text-align: left;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .starter-card:hover { border-color: var(--border-strong); background: var(--surface-hover); }
-    .starter-head { display: flex; align-items: center; gap: 7px; font-size: 0.84rem; font-weight: 600; }
-    .starter-sub { font-size: 0.77rem; color: var(--muted); }
 
     /* Messages */
     .msg { display: flex; flex-direction: column; gap: 6px; }
@@ -1534,12 +1510,6 @@
         renamePrompt: "Yeni sohbet başlığı:",
         regenerate: "Yeniden Üret",
         regenerating: "Yeniden üretiliyor...",
-        starters: [
-          { ico: "code", t: "Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
-          { ico: "layers", t: "Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
-          { ico: "zap", t: "Hızlı Soru", s: "Anında kısa ve net yanıt", p: "TCP ile UDP arasındaki en temel 3 fark nedir?" },
-          { ico: "cpu", t: "Mantık & Hesap", s: "Adım adım doğrulamalı çözüm", p: "Bir API saniyede 250 istek alıyor ve ortalama gecikme 40ms. Little Yasası ile ortalama eşzamanlı bağlantı sayısını hesapla." },
-        ],
       },
       en: {
         newChat: "New Chat",
@@ -1625,12 +1595,6 @@
         renamePrompt: "New chat title:",
         regenerate: "Regenerate",
         regenerating: "Regenerating...",
-        starters: [
-          { ico: "code", t: "Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
-          { ico: "layers", t: "Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
-          { ico: "zap", t: "Fast Question", s: "Instant concise answer", p: "What are the 3 main differences between TCP and UDP?" },
-          { ico: "cpu", t: "Math & Logic", s: "Verified step-by-step reasoning", p: "An API handles 250 requests/sec at 40ms average latency. Use Little's Law to find average concurrency." },
-        ],
       },
     };
 
@@ -2401,20 +2365,8 @@
           </div>
           <h1>${escapeHtml(t("welcomeTitle"))}</h1>
           <p>${escapeHtml(t("welcomeDesc"))}</p>
-          <div class="starter-grid" id="starterGrid"></div>
         </div>
       `;
-      const grid = document.getElementById("starterGrid");
-      t("starters").forEach((s) => {
-        const card = document.createElement("button");
-        card.className = "starter-card";
-        card.innerHTML = `<div class="starter-head">${ICONS[s.ico] || ""}<span>${escapeHtml(s.t)}</span></div><div class="starter-sub">${escapeHtml(s.s)}</div>`;
-        card.addEventListener("click", () => {
-          document.getElementById("promptInput").value = s.p;
-          sendMessage();
-        });
-        grid.appendChild(card);
-      });
     }
 
     function buildMessageElement(msg, decision = null) {
