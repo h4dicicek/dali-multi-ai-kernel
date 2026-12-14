@@ -143,6 +143,26 @@ class CreateProjectRequest(BaseModel):
     system_prompt: str = Field(default="", max_length=4000)
 
 
+class ImportedMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=32_000)
+    models: str = Field(default="", max_length=256)
+    task_category: str = Field(default="", max_length=64)
+    execution_mode: str = Field(default="", max_length=32)
+
+
+class ImportedConversation(BaseModel):
+    title: str = Field(default="Imported Chat", min_length=1, max_length=120)
+    messages: list[ImportedMessage] = Field(default_factory=list, max_length=200)
+
+
+class ImportProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    system_prompt: str = Field(default="", max_length=4000)
+    conversations: list[ImportedConversation] = Field(default_factory=list, max_length=50)
+
+
 class CreateConversationRequest(BaseModel):
     title: str = Field(default="New Chat", min_length=1, max_length=120)
     project_id: str | None = Field(default=None, max_length=64)

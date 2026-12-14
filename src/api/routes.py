@@ -19,6 +19,7 @@ from api.schemas import (
     CreateConversationRequest,
     CreateProjectRequest,
     HealthResponse,
+    ImportProjectRequest,
     ModelInfo,
     ModelsListResponse,
     OpenAIChatChoice,
@@ -365,6 +366,96 @@ async def delete_project(
     if not deleted:
         raise HTTPException(status_code=404, detail="Project not found.")
     return {"project_id": project_id, "deleted": True}
+
+
+@router.get("/v1/projects/{project_id}/export", tags=["workspace"])
+async def export_project(
+    project_id: str,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, object]:
+    """Export a project together with all its conversations and messages as JSON."""
+    store = _get_store(request)
+    project = store.get_project(tenant.tenant_id, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    convs = store.list_conversations(tenant.tenant_id, project_id=project_id, limit=100)
+    exported_convs = []
+    for c in convs:
+        msgs = store.get_chat_messages(tenant.tenant_id, c.conversation_id)
+        exported_convs.append(
+            {
+                "title": c.title,
+                "created_at": c.created_at,
+                "messages": [
+                    {
+                        "role": m.role,
+                        "content": m.content,
+                        "models": m.models,
+                        "task_category": m.task_category,
+                        "execution_mode": m.execution_mode,
+                        "created_at": m.created_at,
+                    }
+                    for m in msgs
+                ],
+            }
+        )
+
+    return {
+        "format": "dali-project-v1",
+        "name": project.name,
+        "description": project.description,
+        "system_prompt": project.system_prompt,
+        "created_at": project.created_at,
+        "conversations": exported_convs,
+    }
+
+
+@router.post("/v1/projects/import", response_model=ProjectRecord, tags=["workspace"])
+async def import_project(
+    payload: ImportProjectRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ProjectRecord:
+    """Import a previously exported Dali project JSON package."""
+    store = _get_store(request)
+    project = store.create_project(
+        tenant_id=tenant.tenant_id,
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        system_prompt=payload.system_prompt.strip(),
+    )
+    for conv_data in payload.conversations:
+        conv = store.create_conversation(
+            tenant_id=tenant.tenant_id,
+            title=conv_data.title.strip(),
+            project_id=project.project_id,
+        )
+        for msg in conv_data.messages:
+            store.add_chat_message(
+                tenant_id=tenant.tenant_id,
+                conversation_id=conv.conversation_id,
+                role=msg.role,
+                content=msg.content,
+                models=msg.models,
+                task_category=msg.task_category,
+                execution_mode=msg.execution_mode,
+            )
+    return project
+
+
+@router.delete("/v1/conversations", tags=["workspace"])
+async def delete_all_conversations(
+    request: Request,
+    project_id: str | None = None,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, int]:
+    """Delete all conversations for the tenant (or scoped to a single project)."""
+    deleted_count = _get_store(request).delete_all_conversations(
+        tenant.tenant_id, project_id=project_id
+    )
+    return {"deleted_count": deleted_count}
 
 
 @router.get("/v1/conversations", response_model=list[ConversationRecord], tags=["workspace"])

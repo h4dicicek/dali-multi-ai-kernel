@@ -143,6 +143,88 @@
       place-items: center;
     }
     .sec-add:hover { color: var(--text); background: var(--surface-hover); }
+    .sec-actions { display: inline-flex; align-items: center; gap: 3px; }
+    .sec-clear-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.68rem;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: color 0.12s, background 0.12s;
+    }
+    .sec-clear-btn:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+    .nav-more {
+      opacity: 0.65;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 3px 4px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .nav-item:hover .nav-more, .nav-item.active .nav-more { opacity: 1; }
+    .nav-more:hover { color: var(--text); background: var(--surface-active); }
+    .ctx-menu {
+      display: none;
+      position: fixed;
+      min-width: 196px;
+      background: var(--sidebar);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 5px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+      z-index: 80;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ctx-menu.open { display: flex; }
+    .ctx-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-soft);
+      font-size: 0.79rem;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+    .ctx-item:hover { background: var(--surface-hover); color: var(--text); }
+    .ctx-item.danger { color: #fca5a5; }
+    .ctx-item.danger:hover { background: rgba(239, 68, 68, 0.14); color: #fecaca; }
+    .ctx-sep { height: 1px; background: var(--border); margin: 3px 4px; }
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--surface-active);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 8px 15px;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .nav-list { display: flex; flex-direction: column; gap: 2px; }
     .nav-item {
@@ -1027,16 +1109,26 @@
       <div>
         <div class="sec-head">
           <span data-i18n="projects">Projeler</span>
-          <button class="sec-add" id="openNewProjectBtn" title="Yeni Proje">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
+          <div class="sec-actions">
+            <button class="sec-add" id="importProjectBtn" title="Proje İçe Aktar (.json)">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </button>
+            <button class="sec-add" id="openNewProjectBtn" title="Yeni Proje">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
         </div>
+        <input type="file" id="importProjectInput" accept=".json,application/json" style="display:none;" />
         <div class="nav-list" id="projectsList"></div>
       </div>
 
       <div>
         <div class="sec-head">
           <span data-i18n="conversations">Geçmiş Sohbetler</span>
+          <button class="sec-clear-btn" id="clearAllChatsBtn" type="button" title="Tüm sohbetleri sil">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            <span data-i18n="clearAll">Tümünü Sil</span>
+          </button>
         </div>
         <div class="nav-list" id="conversationsList"></div>
       </div>
@@ -1160,6 +1252,9 @@
     </div>
     <div class="sp-body" id="spBody"></div>
   </aside>
+
+  <div class="ctx-menu" id="projectMenu"></div>
+  <div class="toast" id="toastBar"></div>
 
   <!-- MODAL: NEW PROJECT -->
   <div class="modal-backdrop" id="projectModal">
@@ -1290,6 +1385,10 @@
       file: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
       eye: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
       panel: `<svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
+      dots: `<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>`,
+      share: `<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
+      download: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+      trash: `<svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
     };
 
     const I18N = {
@@ -1358,6 +1457,19 @@
         fileTooLargeErr: "Dosya boyutu sınırı aşıldı (görsel/PDF max 5 MB, metin max 1 MB).",
         unsupportedFileErr: "Desteklenmeyen dosya türü:",
         attachDefaultPrompt: "Eklenen dosyaları incele ve analiz et.",
+        clearAll: "Tümünü Sil",
+        confirmClearAll: "Tüm geçmiş sohbetleri kalıcı olarak silmek istediğine emin misin?",
+        confirmClearProjectChats: "Bu projedeki tüm sohbetleri kalıcı olarak silmek istediğine emin misin?",
+        clearedChats: "sohbet silindi",
+        projShare: "Paylaş / Özet Kopyala",
+        projExportJson: "Dışa Aktar (.json)",
+        projDownloadMd: "İndir (.md)",
+        projDelete: "Projeyi Sil",
+        confirmDeleteProject: "Bu projeyi silmek istediğine emin misin?",
+        toastCopiedShare: "Proje özeti panoya kopyalandı",
+        toastExported: "Proje indirildi",
+        toastImported: "Proje içe aktarıldı",
+        toastImportErr: "Geçersiz proje JSON dosyası",
         starters: [
           { ico: "code", t: "Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
           { ico: "layers", t: "Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
@@ -1430,6 +1542,19 @@
         fileTooLargeErr: "File size limit exceeded (images/PDF max 5 MB, text max 1 MB).",
         unsupportedFileErr: "Unsupported file type:",
         attachDefaultPrompt: "Please inspect and analyze the attached file(s).",
+        clearAll: "Clear All",
+        confirmClearAll: "Are you sure you want to permanently delete all conversations?",
+        confirmClearProjectChats: "Are you sure you want to permanently delete all conversations in this project?",
+        clearedChats: "conversations deleted",
+        projShare: "Share / Copy Summary",
+        projExportJson: "Export (.json)",
+        projDownloadMd: "Download (.md)",
+        projDelete: "Delete Project",
+        confirmDeleteProject: "Are you sure you want to delete this project?",
+        toastCopiedShare: "Project summary copied to clipboard",
+        toastExported: "Project downloaded",
+        toastImported: "Project imported",
+        toastImportErr: "Invalid project JSON file",
         starters: [
           { ico: "code", t: "Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
           { ico: "layers", t: "Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
@@ -1867,21 +1992,154 @@
           renderProjects();
           loadConversations();
         });
-        const del = document.createElement("button");
-        del.className = "nav-del";
-        del.innerHTML = ICONS.x;
-        del.addEventListener("click", async (e) => {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "nav-more";
+        moreBtn.title = "Seçenekler";
+        moreBtn.innerHTML = ICONS.dots;
+        moreBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          await fetch(`/v1/projects/${p.project_id}`, { method: "DELETE", headers: authHeaders() });
-          if (activeProjectId === p.project_id) activeProjectId = null;
-          updateProjectChip();
-          await loadProjects();
-          await loadConversations();
+          openProjectMenu(p, moreBtn);
         });
         item.appendChild(label);
-        item.appendChild(del);
+        item.appendChild(moreBtn);
         list.appendChild(item);
       }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastBar");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function closeProjectMenu() {
+      const menu = document.getElementById("projectMenu");
+      if (menu) menu.classList.remove("open");
+    }
+
+    async function fetchProjectExport(projectId) {
+      const res = await fetch(`/v1/projects/${projectId}/export`, { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function triggerDownload(filename, content, mime = "application/json;charset=utf-8") {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function projectToMarkdown(exp) {
+      const lines = [`# ${exp.name}`, ""];
+      if (exp.description) lines.push(exp.description, "");
+      if (exp.system_prompt) lines.push("## System Instructions", "", exp.system_prompt, "");
+      lines.push("## Conversations", "");
+      if (!exp.conversations || !exp.conversations.length) {
+        lines.push("_No conversations yet._");
+      } else {
+        for (const c of exp.conversations) {
+          lines.push(`### ${c.title}`, "");
+          for (const m of c.messages || []) {
+            lines.push(`**${m.role === "user" ? "User" : "Assistant"}:**`, "", m.content, "");
+          }
+          lines.push("---", "");
+        }
+      }
+      return lines.join("\n");
+    }
+
+    function openProjectMenu(project, anchorBtn) {
+      const menu = document.getElementById("projectMenu");
+      const rect = anchorBtn.getBoundingClientRect();
+      menu.innerHTML = "";
+
+      const safeSlug = (project.name || "project").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "project";
+
+      const items = [
+        {
+          icon: ICONS.share,
+          label: t("projShare"),
+          action: async () => {
+            try {
+              const exp = await fetchProjectExport(project.project_id);
+              const md = projectToMarkdown(exp);
+              if (navigator.share) {
+                await navigator.share({ title: exp.name, text: md }).catch(() => navigator.clipboard.writeText(md));
+              } else {
+                await navigator.clipboard.writeText(md);
+              }
+              showToast(t("toastCopiedShare"));
+            } catch (e) { console.error(e); }
+          },
+        },
+        {
+          icon: ICONS.download,
+          label: t("projExportJson"),
+          action: async () => {
+            try {
+              const exp = await fetchProjectExport(project.project_id);
+              triggerDownload(`${safeSlug}.dali.json`, JSON.stringify(exp, null, 2), "application/json;charset=utf-8");
+              showToast(t("toastExported"));
+            } catch (e) { console.error(e); }
+          },
+        },
+        {
+          icon: ICONS.file,
+          label: t("projDownloadMd"),
+          action: async () => {
+            try {
+              const exp = await fetchProjectExport(project.project_id);
+              triggerDownload(`${safeSlug}.md`, projectToMarkdown(exp), "text/markdown;charset=utf-8");
+              showToast(t("toastExported"));
+            } catch (e) { console.error(e); }
+          },
+        },
+        { sep: true },
+        {
+          icon: ICONS.trash,
+          label: t("projDelete"),
+          danger: true,
+          action: async () => {
+            if (!window.confirm(t("confirmDeleteProject"))) return;
+            await fetch(`/v1/projects/${project.project_id}`, { method: "DELETE", headers: authHeaders() });
+            if (activeProjectId === project.project_id) activeProjectId = null;
+            updateProjectChip();
+            await loadProjects();
+            await loadConversations();
+          },
+        },
+      ];
+
+      items.forEach((entry) => {
+        if (entry.sep) {
+          const sep = document.createElement("div");
+          sep.className = "ctx-sep";
+          menu.appendChild(sep);
+          return;
+        }
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `ctx-item${entry.danger ? " danger" : ""}`;
+        btn.innerHTML = `${entry.icon}<span>${escapeHtml(entry.label)}</span>`;
+        btn.addEventListener("click", () => {
+          closeProjectMenu();
+          entry.action();
+        });
+        menu.appendChild(btn);
+      });
+
+      menu.style.left = `${Math.min(window.innerWidth - 210, Math.max(10, rect.left - 140))}px`;
+      menu.style.top = `${Math.min(window.innerHeight - 190, rect.bottom + 6)}px`;
+      menu.classList.add("open");
     }
 
     function updateProjectChip() {
@@ -2453,6 +2711,69 @@
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
     });
     document.getElementById("openNewProjectBtn").addEventListener("click", () => openModal("projectModal"));
+    document.getElementById("importProjectBtn").addEventListener("click", () => {
+      document.getElementById("importProjectInput").click();
+    });
+    document.getElementById("importProjectInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await readFileAsText(file));
+        const res = await fetch("/v1/projects/import", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            name: parsed.name || file.name.replace(/\.json$/i, ""),
+            description: parsed.description || "",
+            system_prompt: parsed.system_prompt || "",
+            conversations: Array.isArray(parsed.conversations)
+              ? parsed.conversations.map((c) => ({
+                  title: c.title || "Imported Chat",
+                  messages: Array.isArray(c.messages)
+                    ? c.messages
+                        .filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content)
+                        .map((m) => ({
+                          role: m.role,
+                          content: String(m.content),
+                          models: String(m.models || ""),
+                          task_category: String(m.task_category || ""),
+                          execution_mode: String(m.execution_mode || ""),
+                        }))
+                    : [],
+                }))
+              : [],
+          }),
+        });
+        if (!res.ok) throw new Error("Import failed");
+        const proj = await res.json();
+        activeProjectId = proj.project_id;
+        await loadProjects();
+        updateProjectChip();
+        await loadConversations();
+        showToast(t("toastImported"));
+      } catch (_err) {
+        showToast(t("toastImportErr"));
+      }
+    });
+    document.getElementById("clearAllChatsBtn").addEventListener("click", async () => {
+      const confirmMsg = activeProjectId ? t("confirmClearProjectChats") : t("confirmClearAll");
+      if (!window.confirm(confirmMsg)) return;
+      const qs = activeProjectId ? `?project_id=${encodeURIComponent(activeProjectId)}` : "";
+      const res = await fetch(`/v1/conversations${qs}`, { method: "DELETE", headers: authHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        startNewChat();
+        await loadConversations();
+        showToast(`${data.deleted_count} ${t("clearedChats")}`);
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("projectMenu");
+      if (menu && menu.classList.contains("open") && !menu.contains(e.target)) {
+        closeProjectMenu();
+      }
+    });
     document.getElementById("saveProjectBtn").addEventListener("click", async () => {
       const name = document.getElementById("projNameInput").value.trim();
       const err = document.getElementById("projectModalErr");

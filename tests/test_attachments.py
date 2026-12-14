@@ -182,4 +182,64 @@ def test_ui_exposes_attachment_controls_and_sandboxed_side_panel(tmp_path: Path)
     assert 'id="dropOverlay"' in html
     assert 'id="sidePanel"' in html
     assert 'id="sidePanelToggleBtn"' in html
+    assert 'id="clearAllChatsBtn"' in html
+    assert 'id="projectMenu"' in html
+    assert 'id="importProjectBtn"' in html
     assert 'sandbox", "allow-scripts"' in html
+
+
+def test_store_delete_all_conversations_respects_project_and_tenant(tmp_path: Path) -> None:
+    store = SaaSStore(db_path=tmp_path / "bulk.db")
+    p1 = store.create_project(tenant_id="t1", name="Alpha")
+    c1 = store.create_conversation(tenant_id="t1", title="In Alpha", project_id=p1.project_id)
+    c2 = store.create_conversation(tenant_id="t1", title="Standalone")
+    other = store.create_conversation(tenant_id="t2", title="Other Tenant")
+    store.add_chat_message(
+        tenant_id="t1", conversation_id=c1.conversation_id, role="user", content="hi"
+    )
+
+    assert store.delete_all_conversations("t1", project_id=p1.project_id) == 1
+    assert store.get_conversation("t1", c1.conversation_id) is None
+    assert store.get_conversation("t1", c2.conversation_id) is not None
+    assert store.get_conversation("t2", other.conversation_id) is not None
+
+    assert store.delete_all_conversations("t1") == 1
+    assert store.list_conversations("t1") == []
+    assert store.get_conversation("t2", other.conversation_id) is not None
+    store.close()
+
+
+def test_project_export_import_and_bulk_delete_endpoints(tmp_path: Path) -> None:
+    app = create_app(
+        kernel=AIKernel(providers={"openai": MockProvider(name="openai", latency_ms=1.0)}),
+        store=SaaSStore(db_path=tmp_path / "exp.db"),
+        auth_enabled=False,
+    )
+    client = TestClient(app)
+
+    proj = client.post(
+        "/v1/projects",
+        json={"name": "SecOps", "description": "Audit", "system_prompt": "Be concise."},
+    ).json()
+    conv = client.post(
+        "/v1/conversations",
+        json={"title": "Check 1", "project_id": proj["project_id"]},
+    ).json()
+    client.post(f"/v1/conversations/{conv['conversation_id']}/messages", json={"content": "Hello"})
+
+    exp = client.get(f"/v1/projects/{proj['project_id']}/export")
+    assert exp.status_code == 200
+    bundle = exp.json()
+    assert bundle["format"] == "dali-project-v1"
+    assert bundle["name"] == "SecOps"
+    assert len(bundle["conversations"]) == 1
+    assert len(bundle["conversations"][0]["messages"]) == 2
+
+    imp = client.post("/v1/projects/import", json=bundle)
+    assert imp.status_code == 200
+    imported_id = imp.json()["project_id"]
+    assert imported_id != proj["project_id"]
+
+    cleared = client.delete(f"/v1/conversations?project_id={proj['project_id']}")
+    assert cleared.status_code == 200
+    assert cleared.json()["deleted_count"] == 1

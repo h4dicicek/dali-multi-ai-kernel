@@ -597,6 +597,39 @@ class SaaSStore:
                 )
         return cursor.rowcount > 0
 
+    def delete_all_conversations(self, tenant_id: str, project_id: str | None = None) -> int:
+        """Delete all conversations (and their messages) for a tenant or specific project."""
+        with self._lock, self._conn:
+            if project_id is not None:
+                rows = self._conn.execute(
+                    """
+                    SELECT conversation_id FROM conversations
+                    WHERE tenant_id = ? AND project_id = ?
+                    """,
+                    (tenant_id, project_id),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT conversation_id FROM conversations WHERE tenant_id = ?",
+                    (tenant_id,),
+                ).fetchall()
+
+            conv_ids = [r["conversation_id"] for r in rows]
+            if not conv_ids:
+                return 0
+
+            placeholders = ",".join("?" for _ in conv_ids)
+            self._conn.execute(
+                f"DELETE FROM chat_messages WHERE conversation_id IN ({placeholders})",  # noqa: S608
+                conv_ids,
+            )
+            sql = (
+                "DELETE FROM conversations WHERE tenant_id = ? "
+                f"AND conversation_id IN ({placeholders})"
+            )
+            cursor = self._conn.execute(sql, [tenant_id, *conv_ids])
+        return int(cursor.rowcount)
+
     def add_chat_message(
         self,
         *,
