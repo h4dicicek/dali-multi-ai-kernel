@@ -41,9 +41,44 @@ class OpenAICompatibleProvider(BaseProvider):
         return self._name
 
     def _build_payload(self, request: KernelRequest, model: str) -> dict[str, Any]:
+        formatted_messages: list[dict[str, Any]] = []
+        for m in request.messages:
+            if not m.attachments:
+                formatted_messages.append({"role": m.role.value, "content": m.content})
+                continue
+
+            text_parts = [m.content]
+            image_parts: list[dict[str, Any]] = []
+            for att in m.attachments:
+                if att.kind == "image" and att.data_base64:
+                    image_parts.append(
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{att.mime_type};base64,{att.data_base64}"},
+                        }
+                    )
+                elif att.text_content:
+                    text_parts.append(
+                        f'<attached_file name="{att.name}" mime="{att.mime_type}">\n'
+                        f"{att.text_content}\n</attached_file>"
+                    )
+                else:
+                    text_parts.append(f"[Attached binary file: {att.name} ({att.mime_type})]")
+
+            combined_text = "\n\n".join(text_parts)
+            if image_parts:
+                formatted_messages.append(
+                    {
+                        "role": m.role.value,
+                        "content": [{"type": "text", "text": combined_text}, *image_parts],
+                    }
+                )
+            else:
+                formatted_messages.append({"role": m.role.value, "content": combined_text})
+
         payload: dict[str, Any] = {
             "model": model,
-            "messages": [{"role": m.role.value, "content": m.content} for m in request.messages],
+            "messages": formatted_messages,
             "temperature": request.temperature,
         }
         if request.max_tokens is not None:

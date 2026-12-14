@@ -279,6 +279,26 @@
       border: 1px solid var(--border-strong);
       white-space: nowrap;
     }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .panel-toggle-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .panel-toggle-btn:hover, .panel-toggle-btn.active {
+      color: var(--text);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -393,10 +413,25 @@
     .bubble .math-display { margin: 10px 0; overflow-x: auto; }
     .code-wrap { position: relative; margin: 10px 0; }
     .code-wrap pre { margin: 0; padding-top: 32px; }
-    .code-copy-btn {
+    .code-actions {
       position: absolute;
       top: 7px;
       right: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .code-lang {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .code-copy-btn, .code-preview-btn {
       background: var(--surface);
       border: 1px solid var(--border-strong);
       color: var(--text-soft);
@@ -405,7 +440,7 @@
       border-radius: 6px;
       cursor: pointer;
     }
-    .code-copy-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+    .code-copy-btn:hover, .code-preview-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
     .live-status {
       display: inline-flex;
       align-items: center;
@@ -489,6 +524,297 @@
       transition: border-color 0.15s;
     }
     .composer-box:focus-within { border-color: rgba(255, 255, 255, 0.32); }
+    .attach-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .attach-bar.has-items { display: flex; }
+    .attach-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 4px 8px 4px 5px;
+      max-width: 210px;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+    }
+    .attach-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .attach-icon-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--surface-hover);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-soft);
+      flex-shrink: 0;
+    }
+    .attach-meta { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+    .attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
+    .attach-size { font-size: 0.66rem; color: var(--muted); }
+    .attach-remove {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px;
+      border-radius: 4px;
+      display: inline-flex;
+    }
+    .attach-remove:hover { color: var(--text); background: var(--surface-hover); }
+    .composer-left { display: flex; align-items: center; gap: 8px; }
+    .attach-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      border-radius: 8px;
+      padding: 5px 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .attach-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
+    .msg-attachments {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .msg-att-img {
+      width: 112px;
+      height: 82px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .msg-att-img:hover { opacity: 0.85; }
+    .msg-att-doc {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .msg-att-doc:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.28); }
+    .drop-overlay {
+      display: none;
+      position: absolute;
+      inset: 12px;
+      background: rgba(9, 9, 11, 0.86);
+      border: 2px dashed rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 500;
+      pointer-events: none;
+    }
+    .drop-overlay.active { display: flex; }
+
+    /* Right Side Preview / Artifact Panel */
+    aside.side-panel {
+      width: 0;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--sidebar);
+      border-left: 0 solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      transition: width 0.2s ease, min-width 0.2s ease;
+      z-index: 28;
+    }
+    aside.side-panel.open {
+      width: 44vw;
+      min-width: 380px;
+      max-width: 680px;
+      border-left-width: 1px;
+    }
+    .sp-head {
+      height: 52px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .sp-title-wrap { min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .sp-title { font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sp-badge {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      flex-shrink: 0;
+    }
+    .sp-toolbar {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .sp-tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .sp-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sp-tab.active { background: var(--surface-active); color: var(--text); }
+    .sp-actions { display: flex; align-items: center; gap: 6px; }
+    .sp-act-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      font-size: 0.73rem;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sp-act-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
+    .sp-body {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: var(--bg);
+    }
+    .sp-empty {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      color: var(--muted);
+      gap: 10px;
+      font-size: 0.84rem;
+    }
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #ffffff;
+      display: block;
+    }
+    .sp-doc {
+      padding: 20px 22px;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .sp-doc pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+    }
+    .sp-code {
+      margin: 0;
+      padding: 16px 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.81rem;
+      line-height: 1.6;
+      color: #e4e4e7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .sp-img-wrap {
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100%;
+    }
+    .sp-img-wrap img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+    }
+    .sp-details {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--text-soft);
+    }
+    .sp-detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .sp-detail-card h4 {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    @media (max-width: 1040px) {
+      aside.side-panel.open {
+        position: fixed;
+        right: 0;
+        top: 0;
+        width: min(92vw, 520px);
+        min-width: 0;
+        box-shadow: -12px 0 36px rgba(0, 0, 0, 0.7);
+      }
+    }
     .composer-box textarea {
       width: 100%;
       background: transparent;
@@ -742,11 +1068,22 @@
         <span class="conv-title" id="activeTitle" data-i18n="newChat">Yeni Sohbet</span>
         <span class="proj-chip" id="activeProjectChip"></span>
       </div>
-      <div class="status-pill" id="providersStatus" title="">
-        <span class="dot"></span>
-        <span id="providersStatusText">...</span>
+      <div class="topbar-right">
+        <div class="status-pill" id="providersStatus" title="">
+          <span class="dot"></span>
+          <span id="providersStatusText">...</span>
+        </div>
+        <button class="panel-toggle-btn" id="sidePanelToggleBtn" title="Önizleme Paneli">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          <span data-i18n="sidePanel">Önizleme</span>
+        </button>
       </div>
     </header>
+
+    <div class="drop-overlay" id="dropOverlay">
+      <svg class="ico" style="width:32px;height:32px;" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span data-i18n="dropHint">Görsel veya belgeyi buraya bırak</span>
+    </div>
 
     <main class="chat-scroll" id="chatScroll">
       <div class="chat-col" id="chatCol"></div>
@@ -767,9 +1104,18 @@
           </select>
         </div>
 
+        <div class="attach-bar" id="attachBar"></div>
+        <input type="file" id="fileInput" multiple style="display:none;" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.py,.js,.ts,.tsx,.jsx,.json,.csv,.html,.css,.sql,.yaml,.yml,.xml,.log,.sh,.ps1" />
+
         <textarea id="promptInput" rows="1" data-i18n-placeholder="placeholder" placeholder="Ne sormak istersin? Sistem en uygun yapay zekayı otomatik seçer..."></textarea>
         <div class="composer-bar">
-          <span class="auto-hint" id="modeHint"></span>
+          <div class="composer-left">
+            <button class="attach-btn" id="attachBtn" type="button" title="Dosya veya görsel ekle">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <span data-i18n="attach">Ekle</span>
+            </button>
+            <span class="auto-hint" id="modeHint"></span>
+          </div>
           <div class="composer-actions">
             <button class="gear-btn" id="gearBtn" title="Gelişmiş ayarlar">
               <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -783,6 +1129,37 @@
       </div>
     </div>
   </div>
+
+  <!-- RIGHT SIDE PREVIEW / ARTIFACT PANEL -->
+  <aside class="side-panel" id="sidePanel">
+    <div class="sp-head">
+      <div class="sp-title-wrap">
+        <span class="sp-title" id="spTitle" data-i18n="sidePanelTitle">Önizleme & Çalışma Paneli</span>
+        <span class="sp-badge" id="spBadge" style="display:none;"></span>
+      </div>
+      <button class="close-btn" id="spCloseBtn" title="Kapat">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sp-toolbar">
+      <div class="sp-tabs">
+        <button class="sp-tab active" data-sptab="preview" data-i18n="tabPreview">Önizleme</button>
+        <button class="sp-tab" data-sptab="code" data-i18n="tabCode">Kaynak</button>
+        <button class="sp-tab" data-sptab="details" data-i18n="tabDetails">Karar & Detay</button>
+      </div>
+      <div class="sp-actions">
+        <button class="sp-act-btn" id="spCopyBtn" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-i18n="copy">Kopyala</span>
+        </button>
+        <button class="sp-act-btn" id="spDownloadBtn" type="button">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-i18n="download">İndir</span>
+        </button>
+      </div>
+    </div>
+    <div class="sp-body" id="spBody"></div>
+  </aside>
 
   <!-- MODAL: NEW PROJECT -->
   <div class="modal-backdrop" id="projectModal">
@@ -910,6 +1287,9 @@
       layers: `<svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
       zap: `<svg class="ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
       cpu: `<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`,
+      file: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+      eye: `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+      panel: `<svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
     };
 
     const I18N = {
@@ -963,6 +1343,21 @@
         modeSingle: "Tekli Optimal",
         modeSynth: "Çoklu Sentez",
         modeCritic: "Denetimli",
+        attach: "Ekle",
+        sidePanel: "Önizleme",
+        sidePanelTitle: "Önizleme & Çalışma Paneli",
+        tabPreview: "Önizleme",
+        tabCode: "Kaynak",
+        tabDetails: "Karar & Detay",
+        download: "İndir",
+        preview: "Önizle",
+        openPanel: "Panelde Aç",
+        dropHint: "Görsel veya belgeyi buraya bırak",
+        spEmpty: "Bir kod bloğunda 'Önizle'ye, bir yanıtın altında 'Panelde Aç'a veya eklediğin bir dosyaya tıklayarak burada görüntüleyebilirsin.",
+        maxFilesErr: "En fazla 4 dosya ekleyebilirsin.",
+        fileTooLargeErr: "Dosya boyutu sınırı aşıldı (görsel/PDF max 5 MB, metin max 1 MB).",
+        unsupportedFileErr: "Desteklenmeyen dosya türü:",
+        attachDefaultPrompt: "Eklenen dosyaları incele ve analiz et.",
         starters: [
           { ico: "code", t: "Kod & Hata Ayıklama", s: "Python FastAPI performans ve mimari desteği", p: "Python FastAPI'de asenkron veritabanı sorgularını nasıl optimize edebilirim? Temiz bir örnek kodla açıkla." },
           { ico: "layers", t: "Mimari Karşılaştırma", s: "Birden fazla AI ile derin analiz", p: "Yeni bir SaaS ürünü için modüler monolit mi yoksa mikroservis mimarisi mi seçmeliyim? Artı ve eksilerini karşılaştır." },
@@ -1020,6 +1415,21 @@
         modeSingle: "Single Optimal",
         modeSynth: "Multi-AI Synthesis",
         modeCritic: "Critic-Refiner",
+        attach: "Attach",
+        sidePanel: "Preview",
+        sidePanelTitle: "Preview & Workspace Panel",
+        tabPreview: "Preview",
+        tabCode: "Source",
+        tabDetails: "Decision & Details",
+        download: "Download",
+        preview: "Preview",
+        openPanel: "Open Panel",
+        dropHint: "Drop images or documents here",
+        spEmpty: "Click 'Preview' on any code block, 'Open Panel' on a reply, or click an attached file to inspect it here.",
+        maxFilesErr: "You can attach up to 4 files per message.",
+        fileTooLargeErr: "File size limit exceeded (images/PDF max 5 MB, text max 1 MB).",
+        unsupportedFileErr: "Unsupported file type:",
+        attachDefaultPrompt: "Please inspect and analyze the attached file(s).",
         starters: [
           { ico: "code", t: "Code & Debugging", s: "Python FastAPI async optimization", p: "How can I optimize async database queries in Python FastAPI? Show a concise example." },
           { ico: "layers", t: "Architecture Trade-offs", s: "Deep multi-AI analysis", p: "Compare modular monolith vs microservices architecture trade-offs for a growing SaaS product." },
@@ -1035,6 +1445,10 @@
     let activeProjectId = null;
     let activeConversationId = null;
     let activeMessages = [];
+    let pendingAttachments = [];
+    let sidePanelOpen = false;
+    let sidePanelTab = "preview";
+    let sidePanelState = null;
 
     function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
 
@@ -1071,11 +1485,12 @@
       let raw = String(text || "");
 
       // 1. Stash fenced code blocks before escaping/math
-      raw = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _l, code) =>
-        stash(
-          `<div class="code-wrap"><button type="button" class="code-copy-btn">${escapeHtml(t("copy"))}</button><pre><code>${escapeHtml(code)}</code></pre></div>`
-        )
-      );
+      raw = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (_, langTag, code) => {
+        const cleanLang = (langTag || "text").toLowerCase();
+        return stash(
+          `<div class="code-wrap" data-lang="${escapeHtml(cleanLang)}"><span class="code-lang">${escapeHtml(cleanLang)}</span><div class="code-actions"><button type="button" class="code-preview-btn">${escapeHtml(t("preview"))}</button><button type="button" class="code-copy-btn">${escapeHtml(t("copy"))}</button></div><pre><code>${escapeHtml(code)}</code></pre></div>`
+        );
+      });
 
       // 2. Stash display math ($$...$$ and \[...\])
       raw = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) =>
@@ -1159,7 +1574,243 @@
       updateModeHint();
       renderProjects();
       renderConversations();
+      renderAttachBar();
+      renderSidePanel();
       if (activeMessages.length === 0) renderWelcome();
+    }
+
+    const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+    const TEXT_EXTS = new Set([
+      "txt", "md", "py", "js", "ts", "tsx", "jsx", "json", "csv",
+      "html", "htm", "css", "sql", "yaml", "yml", "xml", "log", "sh", "ps1", "svg"
+    ]);
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("File read failed"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("File read failed"));
+        reader.readAsText(file);
+      });
+    }
+
+    async function addFiles(fileList) {
+      const errBanner = document.getElementById("errorBanner");
+      errBanner.textContent = "";
+      for (const file of Array.from(fileList || [])) {
+        if (pendingAttachments.length >= 4) {
+          errBanner.textContent = t("maxFilesErr");
+          break;
+        }
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        const mime = (file.type || "").toLowerCase();
+
+        if (IMAGE_MIMES.has(mime)) {
+          if (file.size > 5 * 1024 * 1024) { errBanner.textContent = t("fileTooLargeErr"); continue; }
+          const dataUrl = await readFileAsDataUrl(file);
+          const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+          pendingAttachments.push({
+            name: file.name,
+            mime_type: mime,
+            kind: "image",
+            data_base64: b64,
+            text_content: null,
+            _size: file.size,
+            _dataUrl: dataUrl,
+          });
+        } else if (mime === "application/pdf" || ext === "pdf") {
+          if (file.size > 5 * 1024 * 1024) { errBanner.textContent = t("fileTooLargeErr"); continue; }
+          const dataUrl = await readFileAsDataUrl(file);
+          const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+          pendingAttachments.push({
+            name: file.name,
+            mime_type: "application/pdf",
+            kind: "document",
+            data_base64: b64,
+            text_content: null,
+            _size: file.size,
+            _dataUrl: dataUrl,
+          });
+        } else if (mime.startsWith("text/") || TEXT_EXTS.has(ext) || mime === "application/json") {
+          if (file.size > 1 * 1024 * 1024) { errBanner.textContent = t("fileTooLargeErr"); continue; }
+          const rawText = await readFileAsText(file);
+          pendingAttachments.push({
+            name: file.name,
+            mime_type: mime || "text/plain",
+            kind: "document",
+            data_base64: null,
+            text_content: rawText.slice(0, 100000),
+            _size: file.size,
+            _dataUrl: null,
+          });
+        } else {
+          errBanner.textContent = `${t("unsupportedFileErr")} ${file.name}`;
+        }
+      }
+      renderAttachBar();
+    }
+
+    function renderAttachBar() {
+      const bar = document.getElementById("attachBar");
+      if (!bar) return;
+      bar.innerHTML = "";
+      bar.classList.toggle("has-items", pendingAttachments.length > 0);
+      pendingAttachments.forEach((att, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "attach-chip";
+        if (att.kind === "image" && att._dataUrl) {
+          const img = document.createElement("img");
+          img.className = "attach-thumb";
+          img.src = att._dataUrl;
+          img.alt = att.name;
+          img.style.cursor = "pointer";
+          img.addEventListener("click", () => openSidePanel({ type: "image", title: att.name, lang: att.mime_type, dataUrl: att._dataUrl, content: "" }));
+          chip.appendChild(img);
+        } else {
+          const box = document.createElement("div");
+          box.className = "attach-icon-box";
+          box.innerHTML = ICONS.file;
+          box.style.cursor = "pointer";
+          box.addEventListener("click", () => openSidePanel({ type: "document", title: att.name, lang: att.mime_type, content: att.text_content || `[PDF: ${att.name}]` }));
+          chip.appendChild(box);
+        }
+        const meta = document.createElement("div");
+        meta.className = "attach-meta";
+        meta.innerHTML = `<span class="attach-name">${escapeHtml(att.name)}</span><span class="attach-size">${escapeHtml(formatFileSize(att._size || 0))}</span>`;
+        chip.appendChild(meta);
+
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "attach-remove";
+        rm.innerHTML = ICONS.x;
+        rm.addEventListener("click", () => {
+          pendingAttachments.splice(idx, 1);
+          renderAttachBar();
+        });
+        chip.appendChild(rm);
+        bar.appendChild(chip);
+      });
+    }
+
+    function toggleSidePanel(forceState = null) {
+      sidePanelOpen = forceState !== null ? forceState : !sidePanelOpen;
+      document.getElementById("sidePanel").classList.toggle("open", sidePanelOpen);
+      document.getElementById("sidePanelToggleBtn").classList.toggle("active", sidePanelOpen);
+      if (sidePanelOpen) renderSidePanel();
+    }
+
+    function openSidePanel(item, tab = "preview") {
+      sidePanelState = item;
+      sidePanelTab = tab;
+      document.querySelectorAll(".sp-tab").forEach((b) => b.classList.toggle("active", b.dataset.sptab === sidePanelTab));
+      toggleSidePanel(true);
+    }
+
+    function renderSidePanel() {
+      const body = document.getElementById("spBody");
+      const titleEl = document.getElementById("spTitle");
+      const badgeEl = document.getElementById("spBadge");
+      if (!body) return;
+
+      if (!sidePanelState) {
+        titleEl.textContent = t("sidePanelTitle");
+        badgeEl.style.display = "none";
+        body.innerHTML = `<div class="sp-empty">${ICONS.panel}<div>${escapeHtml(t("spEmpty"))}</div></div>`;
+        return;
+      }
+
+      titleEl.textContent = sidePanelState.title || t("sidePanelTitle");
+      if (sidePanelState.lang) {
+        badgeEl.textContent = sidePanelState.lang;
+        badgeEl.style.display = "inline-block";
+      } else {
+        badgeEl.style.display = "none";
+      }
+
+      if (sidePanelTab === "code") {
+        const src = sidePanelState.content || (sidePanelState.dataUrl ? `[Binary Image: ${sidePanelState.title}]` : "");
+        body.innerHTML = `<pre class="sp-code">${escapeHtml(src)}</pre>`;
+        return;
+      }
+
+      if (sidePanelTab === "details") {
+        const d = sidePanelState.decision;
+        const m = sidePanelState.msg;
+        if (!d && !m) {
+          body.innerHTML = `<div class="sp-details"><div class="sp-detail-card"><h4>${escapeHtml(sidePanelState.title || "Item")}</h4><div>Type: <strong>${escapeHtml(sidePanelState.type || "preview")}</strong>${sidePanelState.lang ? ` · ${escapeHtml(sidePanelState.lang)}` : ""}</div></div></div>`;
+          return;
+        }
+        const cat = d ? d.task_category : (m && m.task_category) || "-";
+        const mode = d ? d.execution_mode : (m && m.execution_mode) || "single";
+        const models = d ? d.selected_models.join(", ") : (m && m.models) || "-";
+        const reason = d ? d.reason : `${modeLabel(mode)} (${models})`;
+        const lat = m && m.latency_ms ? `${Math.round(m.latency_ms)} ms` : "-";
+        const cost = m && m.cost_usd !== undefined ? `$${Number(m.cost_usd).toFixed(5)}` : "-";
+        let scoresHtml = "";
+        if (d && d.scores) {
+          scoresHtml = Object.entries(d.scores)
+            .map(([mid, sc]) => {
+              const pct = Math.min(100, Math.max(0, Math.round(Number(sc) * 100)));
+              const star = d.selected_models.includes(mid) ? " •" : "";
+              return `<div class="score-row"><div class="score-head"><span>${escapeHtml(mid)}${star}</span><span>${escapeHtml(sc)}</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+            })
+            .join("");
+        }
+        body.innerHTML = `
+          <div class="sp-details">
+            <div class="sp-detail-card">
+              <h4>Routing Summary</h4>
+              <div><strong>${escapeHtml(modeLabel(mode))}</strong> · ${escapeHtml(cat)}</div>
+              <div style="margin-top:6px;">Models: <code>${escapeHtml(models)}</code></div>
+              <div style="margin-top:6px;">Latency: <strong>${escapeHtml(lat)}</strong> · Cost: <strong>${escapeHtml(cost)}</strong></div>
+              <div style="margin-top:8px;color:var(--muted);">${escapeHtml(reason)}</div>
+            </div>
+            ${scoresHtml ? `<div class="sp-detail-card"><h4>Model Scores</h4>${scoresHtml}</div>` : ""}
+          </div>
+        `;
+        return;
+      }
+
+      // Preview tab
+      const st = sidePanelState;
+      if (st.type === "image" && st.dataUrl) {
+        body.innerHTML = "";
+        const wrap = document.createElement("div");
+        wrap.className = "sp-img-wrap";
+        const img = document.createElement("img");
+        img.src = st.dataUrl;
+        img.alt = st.title || "Preview";
+        wrap.appendChild(img);
+        body.appendChild(wrap);
+      } else if (st.type === "html" || st.type === "svg") {
+        body.innerHTML = "";
+        const iframe = document.createElement("iframe");
+        iframe.className = "preview-frame";
+        iframe.setAttribute("sandbox", "allow-scripts");
+        iframe.srcdoc = st.type === "svg"
+          ? `<!DOCTYPE html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;">${st.content}</body></html>`
+          : st.content;
+        body.appendChild(iframe);
+      } else if (st.type === "markdown") {
+        body.innerHTML = `<div class="sp-doc bubble">${renderMarkdown(st.content || "")}</div>`;
+      } else {
+        body.innerHTML = `<pre class="sp-code">${escapeHtml(st.content || "")}</pre>`;
+      }
     }
 
     function updateModeHint() {
@@ -1346,13 +1997,64 @@
 
       const bubble = document.createElement("div");
       bubble.className = "bubble";
-      bubble.innerHTML = msg.role === "user" ? escapeHtml(msg.content) : renderMarkdown(msg.content);
+
+      if (msg.role === "user" && msg._attachments && msg._attachments.length) {
+        const attRow = document.createElement("div");
+        attRow.className = "msg-attachments";
+        msg._attachments.forEach((att) => {
+          if (att.kind === "image" && att._dataUrl) {
+            const img = document.createElement("img");
+            img.className = "msg-att-img";
+            img.src = att._dataUrl;
+            img.alt = att.name;
+            img.addEventListener("click", () => openSidePanel({ type: "image", title: att.name, lang: att.mime_type, dataUrl: att._dataUrl, content: "" }));
+            attRow.appendChild(img);
+          } else {
+            const doc = document.createElement("button");
+            doc.type = "button";
+            doc.className = "msg-att-doc";
+            doc.innerHTML = `${ICONS.file}<span>${escapeHtml(att.name)}</span>`;
+            doc.addEventListener("click", () => openSidePanel({ type: "document", title: att.name, lang: att.mime_type, content: att.text_content || `[PDF: ${att.name}]` }));
+            attRow.appendChild(doc);
+          }
+        });
+        bubble.appendChild(attRow);
+      }
+
+      const contentHost = document.createElement("div");
+      contentHost.innerHTML = msg.role === "user" ? escapeHtml(msg.content) : renderMarkdown(msg.content);
+      bubble.appendChild(contentHost);
+
       bubble.querySelectorAll(".code-copy-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const codeEl = btn.parentElement.querySelector("code");
+          const codeEl = btn.closest(".code-wrap").querySelector("code");
           if (codeEl) navigator.clipboard.writeText(codeEl.textContent || "");
           btn.textContent = t("copied");
           setTimeout(() => { btn.textContent = t("copy"); }, 1400);
+        });
+      });
+      bubble.querySelectorAll(".code-preview-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const wrapEl = btn.closest(".code-wrap");
+          const codeEl = wrapEl.querySelector("code");
+          const codeText = codeEl ? codeEl.textContent || "" : "";
+          const codeLang = (wrapEl.dataset.lang || "text").toLowerCase();
+          const trimmed = codeText.trim().toLowerCase();
+          const pType = (codeLang === "html" || codeLang === "htm" || trimmed.startsWith("<!doctype html") || trimmed.startsWith("<html"))
+            ? "html"
+            : (codeLang === "svg" || trimmed.startsWith("<svg"))
+              ? "svg"
+              : (codeLang === "markdown" || codeLang === "md")
+                ? "markdown"
+                : "code";
+          openSidePanel({
+            type: pType,
+            title: `${codeLang.toUpperCase()} Preview`,
+            lang: codeLang,
+            content: codeText,
+            decision,
+            msg,
+          }, pType === "code" ? "code" : "preview");
         });
       });
       wrap.appendChild(bubble);
@@ -1378,6 +2080,21 @@
           setTimeout(() => { copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("copy"))}</span>`; }, 1400);
         });
         meta.appendChild(copyBtn);
+
+        const panelBtn = document.createElement("button");
+        panelBtn.className = "meta-btn";
+        panelBtn.innerHTML = `${ICONS.panel}<span>${escapeHtml(t("openPanel"))}</span>`;
+        panelBtn.addEventListener("click", () => {
+          openSidePanel({
+            type: "markdown",
+            title: document.getElementById("activeTitle").textContent || t("sidePanelTitle"),
+            lang: "markdown",
+            content: msg.content,
+            decision,
+            msg,
+          }, "preview");
+        });
+        meta.appendChild(panelBtn);
 
         if (decision || msg.task_category) {
           const detBtn = document.createElement("button");
@@ -1423,11 +2140,23 @@
 
     async function sendMessage() {
       const input = document.getElementById("promptInput");
-      const content = input.value.trim();
+      let content = input.value.trim();
       const errBanner = document.getElementById("errorBanner");
       const sendBtn = document.getElementById("sendBtn");
       errBanner.textContent = "";
-      if (!content) return;
+      if (!content && pendingAttachments.length === 0) return;
+      if (!content && pendingAttachments.length > 0) content = t("attachDefaultPrompt");
+
+      const currentAttachments = pendingAttachments.slice();
+      const apiAttachments = currentAttachments.map((a) => ({
+        name: a.name,
+        mime_type: a.mime_type,
+        kind: a.kind,
+        data_base64: a.data_base64,
+        text_content: a.text_content,
+      }));
+      pendingAttachments = [];
+      renderAttachBar();
 
       input.value = "";
       input.style.height = "auto";
@@ -1450,7 +2179,7 @@
           activeConversationId = conv.conversation_id;
         }
 
-        activeMessages.push({ role: "user", content });
+        activeMessages.push({ role: "user", content, _attachments: currentAttachments });
         renderMessages();
 
         // Append a live streaming placeholder bubble
@@ -1469,7 +2198,7 @@
         const res = await fetch(`/v1/conversations/${activeConversationId}/messages/stream`, {
           method: "POST",
           headers: authHeaders(),
-          body: JSON.stringify({ content, strategy: strat }),
+          body: JSON.stringify({ content, attachments: apiAttachments, strategy: strat }),
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -1515,12 +2244,23 @@
 
         if (finalPayload) {
           activeMessages.pop();
-          activeMessages.push(finalPayload.user_message);
-          activeMessages.push({ ...finalPayload.assistant_message, _decision: finalPayload.decision });
+          activeMessages.push({ ...finalPayload.user_message, _attachments: currentAttachments });
+          const assistantEntry = { ...finalPayload.assistant_message, _decision: finalPayload.decision };
+          activeMessages.push(assistantEntry);
           document.getElementById("activeTitle").textContent = finalPayload.conversation.title;
           renderMessages();
           loadConversations();
           loadHealth();
+          if (sidePanelOpen) {
+            openSidePanel({
+              type: "markdown",
+              title: finalPayload.conversation.title,
+              lang: "markdown",
+              content: assistantEntry.content,
+              decision: finalPayload.decision,
+              msg: assistantEntry,
+            }, sidePanelTab);
+          }
         }
       } catch (e) {
         if (liveWrap) liveWrap.remove();
@@ -1626,7 +2366,85 @@
       document.getElementById("advPopover").classList.remove("open");
     });
     document.getElementById("sendBtn").addEventListener("click", sendMessage);
+    document.getElementById("attachBtn").addEventListener("click", () => {
+      document.getElementById("fileInput").click();
+    });
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length) addFiles(e.target.files);
+      e.target.value = "";
+    });
+    document.getElementById("sidePanelToggleBtn").addEventListener("click", () => toggleSidePanel());
+    document.getElementById("spCloseBtn").addEventListener("click", () => toggleSidePanel(false));
+    document.querySelectorAll(".sp-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        sidePanelTab = tabBtn.dataset.sptab;
+        document.querySelectorAll(".sp-tab").forEach((b) => b.classList.toggle("active", b === tabBtn));
+        renderSidePanel();
+      });
+    });
+    document.getElementById("spCopyBtn").addEventListener("click", () => {
+      if (!sidePanelState || !sidePanelState.content) return;
+      navigator.clipboard.writeText(sidePanelState.content);
+      const spSpan = document.querySelector("#spCopyBtn span");
+      if (spSpan) {
+        spSpan.textContent = t("copied");
+        setTimeout(() => { spSpan.textContent = t("copy"); }, 1400);
+      }
+    });
+    document.getElementById("spDownloadBtn").addEventListener("click", () => {
+      if (!sidePanelState) return;
+      const extMap = { html: "html", svg: "svg", python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", ts: "ts", json: "json", css: "css", markdown: "md", md: "md" };
+      const ext = extMap[(sidePanelState.lang || "").toLowerCase()] || "txt";
+      const safeName = (sidePanelState.title || "dali-output").replace(/[^a-zA-Z0-9._-]+/g, "_");
+      const filename = safeName.includes(".") ? safeName : `${safeName}.${ext}`;
+      const a = document.createElement("a");
+      if (sidePanelState.type === "image" && sidePanelState.dataUrl) {
+        a.href = sidePanelState.dataUrl;
+      } else {
+        const blob = new Blob([sidePanelState.content || ""], { type: "text/plain;charset=utf-8" });
+        a.href = URL.createObjectURL(blob);
+      }
+      a.download = filename;
+      a.click();
+    });
+
+    // Drag & drop files anywhere on workspace
+    const workspaceEl = document.querySelector(".workspace");
+    const dropOverlayEl = document.getElementById("dropOverlay");
+    let dragCounter = 0;
+    workspaceEl.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragCounter += 1;
+      dropOverlayEl.classList.add("active");
+    });
+    workspaceEl.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dropOverlayEl.classList.remove("active");
+    });
+    workspaceEl.addEventListener("dragover", (e) => { e.preventDefault(); });
+    workspaceEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlayEl.classList.remove("active");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        addFiles(e.dataTransfer.files);
+      }
+    });
+
     const promptEl = document.getElementById("promptInput");
+    promptEl.addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const files = [];
+      for (const item of items) {
+        if (item.kind === "file") {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) addFiles(files);
+    });
     promptEl.addEventListener("input", () => {
       promptEl.style.height = "auto";
       promptEl.style.height = Math.min(promptEl.scrollHeight, 160) + "px";

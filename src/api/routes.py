@@ -35,7 +35,14 @@ from api.schemas import (
 from api.streaming import stream_kernel_response
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
-from kernel.types import KernelRequest, KernelResponse, Message, Role, RoutingStrategy
+from kernel.types import (
+    Attachment,
+    KernelRequest,
+    KernelResponse,
+    Message,
+    Role,
+    RoutingStrategy,
+)
 from saas import (
     ConversationRecord,
     ProjectRecord,
@@ -67,6 +74,41 @@ _VIRTUAL_MODEL_TO_STRATEGY: dict[str, RoutingStrategy] = {
     "auto:synthesize": RoutingStrategy.SYNTHESIZE,
     "auto:critic": RoutingStrategy.CRITIC,
 }
+
+
+_ALLOWED_EXACT_MIMES: frozenset[str] = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "application/pdf",
+        "application/json",
+        "application/xml",
+        "application/javascript",
+        "application/x-yaml",
+        "application/yaml",
+    }
+)
+
+
+def _validate_attachments(attachments: list[Attachment]) -> None:
+    """Enforce a strict MIME allowlist on uploaded attachments."""
+    for att in attachments:
+        mime = att.mime_type.lower().strip()
+        if not (mime in _ALLOWED_EXACT_MIMES or mime.startswith("text/")):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported attachment MIME type: {att.mime_type}",
+            )
+
+
+def _format_stored_user_content(content: str, attachments: list[Attachment]) -> str:
+    """Append lightweight attachment filenames when persisting to SQLite."""
+    if not attachments:
+        return content
+    names = ", ".join(a.name for a in attachments)
+    return f"{content}\n\n[Attachments: {names}]"
 
 
 def _get_kernel(request: Request) -> AIKernel:
@@ -400,6 +442,7 @@ async def send_conversation_message(
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
 ) -> SendMessageResponse:
     """Persist user message, run zero-choice AIKernel orchestration, and save AI reply."""
+    _validate_attachments(payload.attachments)
     store = _get_store(request)
     conv = store.get_conversation(tenant.tenant_id, conversation_id)
     if conv is None:
@@ -414,7 +457,9 @@ async def send_conversation_message(
     history = store.get_chat_messages(tenant.tenant_id, conversation_id)
     for item in history[-20:]:
         kernel_messages.append(Message(role=Role(item.role), content=item.content))
-    kernel_messages.append(Message(role=Role.USER, content=payload.content))
+    kernel_messages.append(
+        Message(role=Role.USER, content=payload.content, attachments=payload.attachments)
+    )
 
     kernel_req = KernelRequest(
         messages=kernel_messages,
@@ -438,7 +483,7 @@ async def send_conversation_message(
         tenant_id=tenant.tenant_id,
         conversation_id=conversation_id,
         role="user",
-        content=payload.content,
+        content=_format_stored_user_content(payload.content, payload.attachments),
     )
     assistant_msg = store.add_chat_message(
         tenant_id=tenant.tenant_id,
@@ -471,6 +516,7 @@ async def stream_conversation_message(
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
 ) -> StreamingResponse:
     """Stream live routing stages, text chunks, and final persisted response over SSE."""
+    _validate_attachments(payload.attachments)
     store = _get_store(request)
     conv = store.get_conversation(tenant.tenant_id, conversation_id)
     if conv is None:
@@ -486,7 +532,9 @@ async def stream_conversation_message(
     history = store.get_chat_messages(tenant.tenant_id, conversation_id)
     for item in history[-20:]:
         kernel_messages.append(Message(role=Role(item.role), content=item.content))
-    kernel_messages.append(Message(role=Role.USER, content=payload.content))
+    kernel_messages.append(
+        Message(role=Role.USER, content=payload.content, attachments=payload.attachments)
+    )
 
     kernel_req = KernelRequest(
         messages=kernel_messages,
@@ -532,7 +580,7 @@ async def stream_conversation_message(
             tenant_id=tenant.tenant_id,
             conversation_id=conversation_id,
             role="user",
-            content=payload.content,
+            content=_format_stored_user_content(payload.content, payload.attachments),
         )
         assistant_msg = store.add_chat_message(
             tenant_id=tenant.tenant_id,

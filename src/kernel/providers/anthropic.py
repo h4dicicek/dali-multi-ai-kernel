@@ -42,12 +42,48 @@ class AnthropicProvider(BaseProvider):
 
     def _build_payload(self, request: KernelRequest, model: str) -> dict[str, Any]:
         system_parts: list[str] = []
-        messages: list[dict[str, str]] = []
+        messages: list[dict[str, Any]] = []
         for msg in request.messages:
             if msg.role == Role.SYSTEM:
                 system_parts.append(msg.content)
-            else:
+                continue
+
+            if not msg.attachments:
                 messages.append({"role": msg.role.value, "content": msg.content})
+                continue
+
+            blocks: list[dict[str, Any]] = []
+            text_parts = [msg.content]
+            for att in msg.attachments:
+                if att.kind == "image" and att.data_base64:
+                    blocks.append(
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": att.mime_type,
+                                "data": att.data_base64,
+                            },
+                        }
+                    )
+                elif att.mime_type == "application/pdf" and att.data_base64:
+                    blocks.append(
+                        {
+                            "type": "document",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "application/pdf",
+                                "data": att.data_base64,
+                            },
+                        }
+                    )
+                elif att.text_content:
+                    text_parts.append(
+                        f'<attached_file name="{att.name}" mime="{att.mime_type}">\n'
+                        f"{att.text_content}\n</attached_file>"
+                    )
+            blocks.append({"type": "text", "text": "\n\n".join(text_parts)})
+            messages.append({"role": msg.role.value, "content": blocks})
 
         payload: dict[str, Any] = {
             "model": model,

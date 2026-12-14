@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from kernel.types import (
+    Attachment,
     Message,
     RoutingDecision,
     RoutingStrategy,
@@ -154,6 +155,7 @@ class ConversationDetailResponse(BaseModel):
 
 class SendMessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=32_000)
+    attachments: list[Attachment] = Field(default_factory=list, max_length=4)
     strategy: RoutingStrategy = RoutingStrategy.AUTO
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     max_tokens: int | None = Field(default=None, gt=0, le=8192)

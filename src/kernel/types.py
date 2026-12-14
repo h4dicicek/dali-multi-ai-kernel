@@ -7,6 +7,7 @@ these models. Must remain completely independent of FastAPI (see ADR-001).
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -43,11 +44,22 @@ class TaskCategory(StrEnum):
     GENERAL = "general"
 
 
+class Attachment(BaseModel):
+    """A file or image attached to a chat message."""
+
+    name: str = Field(min_length=1, max_length=255)
+    mime_type: str = Field(min_length=3, max_length=128)
+    kind: Literal["image", "document"] = "document"
+    data_base64: str | None = Field(default=None, max_length=7_000_000)
+    text_content: str | None = Field(default=None, max_length=100_000)
+
+
 class Message(BaseModel):
     """A single chat message."""
 
     role: Role
     content: str = Field(min_length=1, max_length=32_000)
+    attachments: list[Attachment] = Field(default_factory=list, max_length=4)
 
 
 class UsageMetrics(BaseModel):

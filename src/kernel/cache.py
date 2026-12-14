@@ -21,12 +21,29 @@ class TTLResponseCache:
     @staticmethod
     def make_key(request: KernelRequest) -> str:
         """Generate a deterministic, tenant-isolated cache key for a KernelRequest."""
+        serialized_messages = []
+        for m in request.messages:
+            msg_entry: dict[str, object] = {"role": m.role.value, "content": m.content}
+            if m.attachments:
+                msg_entry["attachments"] = [
+                    {
+                        "name": a.name,
+                        "mime_type": a.mime_type,
+                        "kind": a.kind,
+                        "digest": hashlib.sha256(
+                            (a.data_base64 or a.text_content or "").encode("utf-8")
+                        ).hexdigest(),
+                    }
+                    for a in m.attachments
+                ]
+            serialized_messages.append(msg_entry)
+
         payload = {
             "tenant_id": request.tenant_id or "anonymous",
             "strategy": request.strategy.value,
             "temperature": request.temperature,
             "max_tokens": request.max_tokens,
-            "messages": [{"role": m.role.value, "content": m.content} for m in request.messages],
+            "messages": serialized_messages,
         }
         serialized = json.dumps(payload, sort_keys=True)
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()

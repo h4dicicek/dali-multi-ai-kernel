@@ -47,7 +47,27 @@ class GeminiProvider(BaseProvider):
                 system_parts.append(msg.content)
             else:
                 gemini_role = "user" if msg.role == Role.USER else "model"
-                contents.append({"role": gemini_role, "parts": [{"text": msg.content}]})
+                parts: list[dict[str, Any]] = []
+                text_parts = [msg.content]
+                for att in msg.attachments:
+                    if (
+                        att.kind == "image" or att.mime_type == "application/pdf"
+                    ) and att.data_base64:
+                        parts.append(
+                            {
+                                "inlineData": {
+                                    "mimeType": att.mime_type,
+                                    "data": att.data_base64,
+                                }
+                            }
+                        )
+                    elif att.text_content:
+                        text_parts.append(
+                            f'<attached_file name="{att.name}" mime="{att.mime_type}">\n'
+                            f"{att.text_content}\n</attached_file>"
+                        )
+                parts.insert(0, {"text": "\n\n".join(text_parts)})
+                contents.append({"role": gemini_role, "parts": parts})
 
         generation_config: dict[str, Any] = {"temperature": request.temperature}
         if request.max_tokens is not None:
