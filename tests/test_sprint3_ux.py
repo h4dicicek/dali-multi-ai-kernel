@@ -76,10 +76,11 @@ async def test_api_rename_search_and_regenerate_endpoints(tmp_path: Path) -> Non
 
 
 def test_ui_includes_search_rename_regenerate_and_shortcuts() -> None:
-    html_path = Path(__file__).resolve().parents[1] / "src" / "api" / "static" / "index.html"
-    html = html_path.read_text(encoding="utf-8")
+    static_dir = Path(__file__).resolve().parents[1] / "src" / "api" / "static"
+    html = (static_dir / "index.html").read_text(encoding="utf-8")
+    app_js = (static_dir / "app.js").read_text(encoding="utf-8")
     assert 'id="convSearchInput"' in html
-    assert "function renameConversation(" in html
-    assert "function regenerateLastReply(" in html
-    assert 'e.key.toLowerCase() === "k"' in html
-    assert 'e.key === "Escape"' in html
+    assert "function renameConversation(" in app_js
+    assert "function regenerateLastReply(" in app_js
+    assert 'e.key.toLowerCase() === "k"' in app_js
+    assert 'e.key === "Escape"' in app_js

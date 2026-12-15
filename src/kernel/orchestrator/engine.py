@@ -9,9 +9,14 @@ from collections.abc import AsyncIterator
 from kernel.cache import TTLResponseCache
 from kernel.orchestrator.synthesizer import ResponseSynthesizer
 from kernel.providers import BaseProvider, ProviderError, ProviderResult
-from kernel.registry import CircuitBreaker, ModelRegistry, create_default_registry
+from kernel.registry import (
+    CircuitBreaker,
+    LatencyTracker,
+    ModelRegistry,
+    create_default_registry,
+)
 from kernel.router import SmartRouter
-from kernel.types import KernelRequest, KernelResponse
+from kernel.types import CandidateDraft, KernelRequest, KernelResponse
 
 
 class AIKernel:
@@ -25,13 +30,16 @@ class AIKernel:
         router: SmartRouter | None = None,
         synthesizer: ResponseSynthesizer | None = None,
         cache: TTLResponseCache | None = None,
+        latency_tracker: LatencyTracker | None = None,
     ) -> None:
         self.providers = providers
         self.registry = registry or create_default_registry()
         self.circuit_breaker = circuit_breaker or CircuitBreaker()
+        self.latency_tracker = latency_tracker or LatencyTracker()
         self.router = router or SmartRouter(
             registry=self.registry,
             circuit_breaker=self.circuit_breaker,
+            latency_tracker=self.latency_tracker,
         )
         self.synthesizer = synthesizer or ResponseSynthesizer()
         self.cache = cache
@@ -54,6 +62,7 @@ class AIKernel:
             raise
 
         self.circuit_breaker.record_success(profile.provider)
+        self.latency_tracker.record(profile.model_id, result.usage.latency_ms)
         if result.usage.estimated_cost_usd == 0.0 and result.usage.total_tokens > 0:
             result.usage.estimated_cost_usd = profile.estimate_cost(
                 result.usage.input_tokens,
@@ -112,6 +121,7 @@ class AIKernel:
                     critic_model=critic_profile.model_name,
                 )
                 self.circuit_breaker.record_success(critic_profile.provider)
+                self.latency_tracker.record(critic_profile.model_id, refined.usage.latency_ms)
                 if refined.usage.estimated_cost_usd == 0.0 and refined.usage.total_tokens > 0:
                     refined.usage.estimated_cost_usd = critic_profile.estimate_cost(
                         refined.usage.input_tokens,
@@ -176,12 +186,22 @@ class AIKernel:
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             usage = self.synthesizer.aggregate_usage(all_calls, total_latency_ms=elapsed_ms)
             contributing = [f"{r.provider}/{r.model}" for r in successes]
+            synth_candidates = [
+                CandidateDraft(
+                    model=f"{r.provider}/{r.model}",
+                    role_label="candidate",
+                    content=r.content,
+                    latency_ms=r.usage.latency_ms,
+                )
+                for r in successes
+            ]
             response = KernelResponse(
                 request_id=request.request_id,
                 content=final_result.content,
                 decision=decision,
                 usage=usage,
                 contributing_models=contributing,
+                candidates=synth_candidates if len(synth_candidates) > 1 else [],
             )
         elif decision.execution_mode == "critic" and len(decision.selected_models) >= 2:
             ranked_ids = list(decision.scores.keys())
@@ -195,12 +215,31 @@ class AIKernel:
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             usage = self.synthesizer.aggregate_usage(all_calls, total_latency_ms=elapsed_ms)
             contributing = [f"{r.provider}/{r.model}" for r in all_calls]
+            critic_candidates: list[CandidateDraft] = []
+            if len(all_calls) >= 2:
+                critic_candidates.append(
+                    CandidateDraft(
+                        model=f"{all_calls[0].provider}/{all_calls[0].model}",
+                        role_label="producer_draft",
+                        content=all_calls[0].content,
+                        latency_ms=all_calls[0].usage.latency_ms,
+                    )
+                )
+                critic_candidates.append(
+                    CandidateDraft(
+                        model=f"{all_calls[1].provider}/{all_calls[1].model}",
+                        role_label="critic_refined",
+                        content=all_calls[1].content,
+                        latency_ms=all_calls[1].usage.latency_ms,
+                    )
+                )
             response = KernelResponse(
                 request_id=request.request_id,
                 content=final_result.content,
                 decision=decision,
                 usage=usage,
                 contributing_models=contributing,
+                candidates=critic_candidates,
             )
         else:
             ranked_ids = list(decision.scores.keys())
@@ -273,6 +312,9 @@ class AIKernel:
                         final_provider_result = item
                 if final_provider_result is not None:
                     self.circuit_breaker.record_success(profile.provider)
+                    self.latency_tracker.record(
+                        profile.model_id, final_provider_result.usage.latency_ms
+                    )
                     if (
                         final_provider_result.usage.estimated_cost_usd == 0.0
                         and final_provider_result.usage.total_tokens > 0

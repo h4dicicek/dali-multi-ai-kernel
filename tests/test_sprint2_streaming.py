@@ -95,11 +95,12 @@ async def test_kernel_execute_stream_yields_incremental_chunks_and_falls_back() 
 
 
 def test_ui_includes_stop_button_syntax_highlighting_and_rich_markdown() -> None:
-    html_path = Path(__file__).resolve().parents[1] / "src" / "api" / "static" / "index.html"
-    html = html_path.read_text(encoding="utf-8")
+    static_dir = Path(__file__).resolve().parents[1] / "src" / "api" / "static"
+    html = (static_dir / "index.html").read_text(encoding="utf-8")
+    app_js = (static_dir / "app.js").read_text(encoding="utf-8")
     assert 'id="stopBtn"' in html
-    assert "new AbortController()" in html
-    assert "function highlightCode(" in html
-    assert "md-table" in html
-    assert "<blockquote>" in html
-    assert "<ol>" in html
+    assert "new AbortController()" in app_js
+    assert "function highlightCode(" in app_js
+    assert "md-table" in app_js
+    assert "<blockquote>" in app_js
+    assert "<ol>" in app_js

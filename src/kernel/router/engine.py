@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from kernel.registry import CircuitBreaker, ModelProfile, ModelRegistry
+from kernel.registry import CircuitBreaker, LatencyTracker, ModelProfile, ModelRegistry
 from kernel.router.analyzer import TaskAnalyzer
 from kernel.types import KernelRequest, RoutingDecision, RoutingStrategy, TaskCategory
 
@@ -25,10 +25,12 @@ class SmartRouter:
         registry: ModelRegistry,
         circuit_breaker: CircuitBreaker | None = None,
         analyzer: TaskAnalyzer | None = None,
+        latency_tracker: LatencyTracker | None = None,
     ) -> None:
         self.registry = registry
         self.circuit_breaker = circuit_breaker
         self.analyzer = analyzer or TaskAnalyzer()
+        self.latency_tracker = latency_tracker
 
     def score_model(
         self, profile: ModelProfile, category: TaskCategory, strategy: RoutingStrategy
@@ -42,9 +44,14 @@ class SmartRouter:
             w_cap, w_speed, w_cost = (0.82, 0.10, 0.08)
         else:
             w_cap, w_speed, w_cost = STRATEGY_WEIGHTS[strategy]
+        effective_speed = (
+            self.latency_tracker.effective_speed_score(profile.model_id, profile.speed_score)
+            if self.latency_tracker is not None
+            else profile.speed_score
+        )
         score = (
             (profile.capability_for(category) * w_cap)
-            + (profile.speed_score * w_speed)
+            + (effective_speed * w_speed)
             + (profile.cost_efficiency * w_cost)
         )
         return round(score, 4)
@@ -88,6 +95,33 @@ class SmartRouter:
         ranked = sorted(scored_pairs, key=lambda item: item[1], reverse=True)
         scores = {profile.model_id: score for profile, score in ranked}
         distinct_providers = {profile.provider for profile, _ in ranked}
+
+        if request.preferred_model and request.preferred_model.strip():
+            target = request.preferred_model.strip().lower()
+            pinned = next(
+                (
+                    profile
+                    for profile, _ in ranked
+                    if profile.model_id.lower() == target or profile.model_name.lower() == target
+                ),
+                None,
+            )
+            if pinned is not None:
+                ordered_scores = {
+                    pinned.model_id: scores[pinned.model_id],
+                    **{k: v for k, v in scores.items() if k != pinned.model_id},
+                }
+                return RoutingDecision(
+                    task_category=analysis.category,
+                    strategy=request.strategy,
+                    execution_mode="single",
+                    selected_models=[pinned.model_id],
+                    reason=(
+                        f"Explicit model '{pinned.model_id}' selected "
+                        f"(task='{analysis.category.value}', automatic fallback enabled)."
+                    ),
+                    scores=ordered_scores,
+                )
 
         # Determine execution mode: explicit strategy OR automatic complexity-based gear shifting
         if request.strategy == RoutingStrategy.SYNTHESIZE:

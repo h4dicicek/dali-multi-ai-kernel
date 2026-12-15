@@ -95,6 +95,7 @@ class KernelRequest(BaseModel):
 
     messages: list[Message] = Field(min_length=1, max_length=100)
     strategy: RoutingStrategy = RoutingStrategy.AUTO
+    preferred_model: str | None = Field(default=None, max_length=128)
     request_id: str = Field(default_factory=lambda: uuid4().hex)
     tenant_id: str | None = None
     user_id: str | None = None
@@ -109,9 +110,19 @@ class KernelRequest(BaseModel):
         return ""
 
 
+class CandidateDraft(BaseModel):
+    """Intermediate candidate or draft output captured during synthesis or critic runs."""
+
+    model: str
+    role_label: str = "candidate"  # "candidate", "producer_draft", or "critic_refined"
+    content: str
+    latency_ms: float = 0.0
+
+
 class KernelResponse(BaseModel):
     request_id: str
     content: str
     decision: RoutingDecision
     usage: UsageMetrics = Field(default_factory=UsageMetrics)
     contributing_models: list[str] = Field(default_factory=list)
+    candidates: list[CandidateDraft] = Field(default_factory=list)

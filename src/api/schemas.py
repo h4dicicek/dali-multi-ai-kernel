@@ -8,10 +8,11 @@ from __future__ import annotations
 import time
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from kernel.types import (
     Attachment,
+    CandidateDraft,
     Message,
     RoutingDecision,
     RoutingStrategy,
@@ -25,6 +26,8 @@ class HealthResponse(BaseModel):
 
     status: str = "ok"
     providers: dict[str, str] = Field(default_factory=dict)
+    cache_entries: int = 0
+    model_count: int = 0
 
 
 class ModelInfo(BaseModel):
@@ -35,6 +38,9 @@ class ModelInfo(BaseModel):
     speed_score: float
     cost_efficiency: float
     context_window: int
+    supports_vision: bool = False
+    supports_pdf: bool = False
+    avg_latency_ms: float | None = None
 
 
 class ModelsListResponse(BaseModel):
@@ -63,6 +69,7 @@ class OrchestrateResponse(BaseModel):
     decision: RoutingDecision
     usage: UsageMetrics
     contributing_models: list[str]
+    candidates: list[CandidateDraft] = Field(default_factory=list)
 
 
 # --- OpenAI-Compatible /v1/chat/completions Schemas ---
@@ -153,6 +160,12 @@ class CreateProjectRequest(BaseModel):
     system_prompt: str = Field(default="", max_length=4000)
 
 
+class UpdateProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    system_prompt: str = Field(default="", max_length=4000)
+
+
 class ImportedMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=32_000)
@@ -179,7 +192,14 @@ class CreateConversationRequest(BaseModel):
 
 
 class RenameConversationRequest(BaseModel):
-    title: str = Field(min_length=1, max_length=120)
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    is_pinned: bool | None = None
+
+    @model_validator(mode="after")
+    def _ensure_at_least_one_field(self) -> RenameConversationRequest:
+        if self.title is None and self.is_pinned is None:
+            raise ValueError("Provide at least one of 'title' or 'is_pinned'.")
+        return self
 
 
 class RegenerateRequest(BaseModel):
@@ -207,3 +227,4 @@ class SendMessageResponse(BaseModel):
     assistant_message: ChatMessageRecord
     decision: RoutingDecision
     usage: UsageMetrics
+    candidates: list[CandidateDraft] = Field(default_factory=list)

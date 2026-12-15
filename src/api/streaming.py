@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
-from kernel.types import KernelResponse
+from kernel.orchestrator import AIKernel
+from kernel.types import KernelRequest, KernelResponse
 
 
 def format_sse_chunk(
@@ -55,4 +56,44 @@ async def stream_kernel_response(
         piece = result.content[idx : idx + chunk_size]
         yield format_sse_chunk(chunk_id=chunk_id, model=model, created=created, content=piece)
     yield format_sse_chunk(chunk_id=chunk_id, model=model, created=created, finish_reason="stop")
+    yield "data: [DONE]\n\n"
+
+
+async def stream_live_kernel_chunks(
+    kernel: AIKernel,
+    kernel_req: KernelRequest,
+    *,
+    model_hint: str = "auto",
+    on_complete: Callable[[KernelResponse], None] | None = None,
+) -> AsyncIterator[str]:
+    """Stream real live token chunks from AIKernel in OpenAI SSE format."""
+    chunk_id = f"chatcmpl-{kernel_req.request_id}"
+    created = int(time.time())
+    active_model = model_hint
+
+    yield format_sse_chunk(
+        chunk_id=chunk_id,
+        model=active_model,
+        created=created,
+        role="assistant",
+    )
+    async for item in kernel.execute_stream(kernel_req):
+        if isinstance(item, str):
+            yield format_sse_chunk(
+                chunk_id=chunk_id,
+                model=active_model,
+                created=created,
+                content=item,
+            )
+        else:
+            active_model = ",".join(item.contributing_models) or active_model
+            if on_complete is not None:
+                on_complete(item)
+
+    yield format_sse_chunk(
+        chunk_id=chunk_id,
+        model=active_model,
+        created=created,
+        finish_reason="stop",
+    )
     yield "data: [DONE]\n\n"

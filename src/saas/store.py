@@ -7,6 +7,7 @@ only their SHA-256 hex digest is persisted.
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 import sqlite3
 import threading
@@ -79,6 +80,7 @@ class ConversationRecord(BaseModel):
     tenant_id: str
     project_id: str | None = None
     title: str
+    is_pinned: bool = False
     created_at: str
     updated_at: str
 
@@ -97,6 +99,7 @@ class ChatMessageRecord(BaseModel):
     latency_ms: float = 0.0
     created_at: str
     attachments: list[dict[str, object]] = Field(default_factory=list)
+    candidates: list[dict[str, object]] = Field(default_factory=list)
 
 
 class SaaSStore:
@@ -159,6 +162,7 @@ class SaaSStore:
                     tenant_id TEXT NOT NULL,
                     project_id TEXT,
                     title TEXT NOT NULL,
+                    is_pinned INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -174,6 +178,7 @@ class SaaSStore:
                     execution_mode TEXT NOT NULL DEFAULT '',
                     cost_usd REAL NOT NULL DEFAULT 0.0,
                     latency_ms REAL NOT NULL DEFAULT 0.0,
+                    candidates_json TEXT NOT NULL DEFAULT '[]',
                     created_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_msg_conv ON chat_messages(conversation_id);
@@ -197,6 +202,23 @@ class SaaSStore:
             }
             if "monthly_budget_usd" not in cols:
                 self._conn.execute("ALTER TABLE api_keys ADD COLUMN monthly_budget_usd REAL")
+            conv_cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(conversations)").fetchall()
+            }
+            if "is_pinned" not in conv_cols:
+                self._conn.execute(
+                    "ALTER TABLE conversations ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0"
+                )
+            msg_cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(chat_messages)").fetchall()
+            }
+            if "candidates_json" not in msg_cols:
+                self._conn.execute(
+                    "ALTER TABLE chat_messages "
+                    "ADD COLUMN candidates_json TEXT NOT NULL DEFAULT '[]'"
+                )
 
     def create_api_key(
         self,
@@ -489,6 +511,29 @@ class SaaSStore:
             created_at=r["created_at"],
         )
 
+    def update_project(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        name: str,
+        description: str = "",
+        system_prompt: str = "",
+    ) -> ProjectRecord | None:
+        """Update name, description, and system instructions of an existing tenant project."""
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                """
+                UPDATE projects
+                SET name = ?, description = ?, system_prompt = ?
+                WHERE project_id = ? AND tenant_id = ?
+                """,
+                (name, description, system_prompt, project_id, tenant_id),
+            )
+        if cursor.rowcount == 0:
+            return None
+        return self.get_project(tenant_id, project_id)
+
     def delete_project(self, tenant_id: str, project_id: str) -> bool:
         """Delete a project and detach its conversations (preserving chat history)."""
         with self._lock, self._conn:
@@ -538,15 +583,16 @@ class SaaSStore:
         project_id: str | None = None,
         limit: int = 50,
     ) -> list[ConversationRecord]:
-        """List conversations for a tenant (optionally filtered by project_id)."""
+        """List conversations for a tenant (pinned first, then newest updated)."""
         with self._lock:
             if project_id is not None:
                 rows = self._conn.execute(
                     """
-                    SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                    SELECT conversation_id, tenant_id, project_id, title,
+                           is_pinned, created_at, updated_at
                     FROM conversations
                     WHERE tenant_id = ? AND project_id = ?
-                    ORDER BY updated_at DESC, rowid DESC
+                    ORDER BY is_pinned DESC, updated_at DESC, rowid DESC
                     LIMIT ?
                     """,
                     (tenant_id, project_id, limit),
@@ -554,10 +600,11 @@ class SaaSStore:
             else:
                 rows = self._conn.execute(
                     """
-                    SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                    SELECT conversation_id, tenant_id, project_id, title,
+                           is_pinned, created_at, updated_at
                     FROM conversations
                     WHERE tenant_id = ?
-                    ORDER BY updated_at DESC, rowid DESC
+                    ORDER BY is_pinned DESC, updated_at DESC, rowid DESC
                     LIMIT ?
                     """,
                     (tenant_id, limit),
@@ -568,6 +615,7 @@ class SaaSStore:
                 tenant_id=r["tenant_id"],
                 project_id=r["project_id"],
                 title=r["title"],
+                is_pinned=bool(r["is_pinned"]),
                 created_at=r["created_at"],
                 updated_at=r["updated_at"],
             )
@@ -579,7 +627,8 @@ class SaaSStore:
         with self._lock:
             r = self._conn.execute(
                 """
-                SELECT conversation_id, tenant_id, project_id, title, created_at, updated_at
+                SELECT conversation_id, tenant_id, project_id, title,
+                       is_pinned, created_at, updated_at
                 FROM conversations
                 WHERE conversation_id = ? AND tenant_id = ?
                 """,
@@ -592,6 +641,7 @@ class SaaSStore:
             tenant_id=r["tenant_id"],
             project_id=r["project_id"],
             title=r["title"],
+            is_pinned=bool(r["is_pinned"]),
             created_at=r["created_at"],
             updated_at=r["updated_at"],
         )
@@ -614,6 +664,32 @@ class SaaSStore:
                 )
         return cursor.rowcount > 0
 
+    def update_conversation(
+        self,
+        tenant_id: str,
+        conversation_id: str,
+        *,
+        title: str | None = None,
+        is_pinned: bool | None = None,
+    ) -> ConversationRecord | None:
+        """Update a tenant conversation's title and/or pin status."""
+        existing = self.get_conversation(tenant_id, conversation_id)
+        if existing is None:
+            return None
+        next_title = title if title is not None else existing.title
+        next_pinned = int(is_pinned) if is_pinned is not None else int(existing.is_pinned)
+        next_updated = datetime.now(UTC).isoformat() if title is not None else existing.updated_at
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                UPDATE conversations
+                SET title = ?, is_pinned = ?, updated_at = ?
+                WHERE conversation_id = ? AND tenant_id = ?
+                """,
+                (next_title, next_pinned, next_updated, conversation_id, tenant_id),
+            )
+        return self.get_conversation(tenant_id, conversation_id)
+
     def rename_conversation(
         self,
         tenant_id: str,
@@ -621,19 +697,7 @@ class SaaSStore:
         title: str,
     ) -> ConversationRecord | None:
         """Rename a tenant's conversation and update its timestamp."""
-        now = datetime.now(UTC).isoformat()
-        with self._lock, self._conn:
-            cursor = self._conn.execute(
-                """
-                UPDATE conversations
-                SET title = ?, updated_at = ?
-                WHERE conversation_id = ? AND tenant_id = ?
-                """,
-                (title, now, conversation_id, tenant_id),
-            )
-        if cursor.rowcount == 0:
-            return None
-        return self.get_conversation(tenant_id, conversation_id)
+        return self.update_conversation(tenant_id, conversation_id, title=title)
 
     def search_conversations(
         self,
@@ -650,12 +714,12 @@ class SaaSStore:
                 rows = self._conn.execute(
                     """
                     SELECT DISTINCT c.conversation_id, c.tenant_id, c.project_id,
-                                    c.title, c.created_at, c.updated_at
+                                    c.title, c.is_pinned, c.created_at, c.updated_at
                     FROM conversations c
                     LEFT JOIN chat_messages m ON m.conversation_id = c.conversation_id
                     WHERE c.tenant_id = ? AND c.project_id = ?
                       AND (c.title LIKE ? OR m.content LIKE ?)
-                    ORDER BY c.updated_at DESC
+                    ORDER BY c.is_pinned DESC, c.updated_at DESC
                     LIMIT ?
                     """,
                     (tenant_id, project_id, pattern, pattern, limit),
@@ -664,12 +728,12 @@ class SaaSStore:
                 rows = self._conn.execute(
                     """
                     SELECT DISTINCT c.conversation_id, c.tenant_id, c.project_id,
-                                    c.title, c.created_at, c.updated_at
+                                    c.title, c.is_pinned, c.created_at, c.updated_at
                     FROM conversations c
                     LEFT JOIN chat_messages m ON m.conversation_id = c.conversation_id
                     WHERE c.tenant_id = ?
                       AND (c.title LIKE ? OR m.content LIKE ?)
-                    ORDER BY c.updated_at DESC
+                    ORDER BY c.is_pinned DESC, c.updated_at DESC
                     LIMIT ?
                     """,
                     (tenant_id, pattern, pattern, limit),
@@ -680,11 +744,48 @@ class SaaSStore:
                 tenant_id=r["tenant_id"],
                 project_id=r["project_id"],
                 title=r["title"],
+                is_pinned=bool(r["is_pinned"]),
                 created_at=r["created_at"],
                 updated_at=r["updated_at"],
             )
             for r in rows
         ]
+
+    def delete_last_turn(self, tenant_id: str, conversation_id: str) -> bool:
+        """Remove last user turn (and trailing assistant reply) for edit-and-resubmit."""
+        if self.get_conversation(tenant_id, conversation_id) is None:
+            return False
+        with self._lock, self._conn:
+            rows = self._conn.execute(
+                """
+                SELECT id, role FROM chat_messages
+                WHERE conversation_id = ?
+                ORDER BY id DESC
+                LIMIT 2
+                """,
+                (conversation_id,),
+            ).fetchall()
+            if not rows:
+                return False
+            ids_to_delete: list[int] = []
+            if rows[0]["role"] == "assistant":
+                ids_to_delete.append(int(rows[0]["id"]))
+                if len(rows) > 1 and rows[1]["role"] == "user":
+                    ids_to_delete.append(int(rows[1]["id"]))
+            elif rows[0]["role"] == "user":
+                ids_to_delete.append(int(rows[0]["id"]))
+            if not ids_to_delete:
+                return False
+            placeholders = ",".join("?" for _ in ids_to_delete)
+            self._conn.execute(
+                f"DELETE FROM chat_attachments WHERE message_id IN ({placeholders})",  # noqa: S608
+                ids_to_delete,
+            )
+            self._conn.execute(
+                f"DELETE FROM chat_messages WHERE id IN ({placeholders})",  # noqa: S608
+                ids_to_delete,
+            )
+        return True
 
     def delete_last_assistant_message(self, tenant_id: str, conversation_id: str) -> bool:
         """Delete the latest assistant message in a conversation (for regenerate)."""
@@ -755,18 +856,22 @@ class SaaSStore:
         cost_usd: float = 0.0,
         latency_ms: float = 0.0,
         attachments: list[dict[str, object]] | None = None,
+        candidates: list[dict[str, object]] | None = None,
     ) -> ChatMessageRecord:
-        """Append a message (and optional attachments) to a conversation."""
+        """Append a message (and optional attachments/candidates) to a conversation."""
         now = datetime.now(UTC).isoformat()
         stored_attachments: list[dict[str, object]] = []
+        stored_candidates = list(candidates or [])
+        candidates_serialized = json.dumps(stored_candidates)
         with self._lock, self._conn:
             cursor = self._conn.execute(
                 """
                 INSERT INTO chat_messages (
                     conversation_id, role, content, models,
-                    task_category, execution_mode, cost_usd, latency_ms, created_at
+                    task_category, execution_mode, cost_usd, latency_ms,
+                    candidates_json, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     conversation_id,
@@ -777,6 +882,7 @@ class SaaSStore:
                     execution_mode,
                     cost_usd,
                     latency_ms,
+                    candidates_serialized,
                     now,
                 ),
             )
@@ -843,6 +949,7 @@ class SaaSStore:
             latency_ms=latency_ms,
             created_at=now,
             attachments=stored_attachments,
+            candidates=stored_candidates,
         )
 
     def get_chat_messages(self, tenant_id: str, conversation_id: str) -> list[ChatMessageRecord]:
@@ -853,7 +960,8 @@ class SaaSStore:
             rows = self._conn.execute(
                 """
                 SELECT id, conversation_id, role, content, models,
-                       task_category, execution_mode, cost_usd, latency_ms, created_at
+                       task_category, execution_mode, cost_usd, latency_ms,
+                       candidates_json, created_at
                 FROM chat_messages
                 WHERE conversation_id = ?
                 ORDER BY id ASC
@@ -895,6 +1003,7 @@ class SaaSStore:
                 latency_ms=float(r["latency_ms"]),
                 created_at=r["created_at"],
                 attachments=atts_by_msg.get(int(r["id"]), []),
+                candidates=json.loads(r["candidates_json"] or "[]"),
             )
             for r in rows
         ]

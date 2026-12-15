@@ -41,6 +41,7 @@ class TTLResponseCache:
         payload = {
             "tenant_id": request.tenant_id or "anonymous",
             "strategy": request.strategy.value,
+            "preferred_model": request.preferred_model,
             "temperature": request.temperature,
             "max_tokens": request.max_tokens,
             "messages": serialized_messages,

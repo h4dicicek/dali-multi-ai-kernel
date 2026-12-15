@@ -33,8 +33,10 @@ from api.schemas import (
     RevokeAPIKeyResponse,
     SendMessageRequest,
     SendMessageResponse,
+    UpdateProjectRequest,
 )
-from api.streaming import stream_kernel_response
+from api.streaming import stream_live_kernel_chunks
+from kernel.discovery import discover_ollama_models
 from kernel.orchestrator import AIKernel
 from kernel.providers import ProviderError
 from kernel.types import (
@@ -181,7 +183,36 @@ async def health(request: Request) -> HealthResponse:
     """Return service status and circuit-breaker state for every active provider."""
     kernel = _get_kernel(request)
     provider_states = {name: kernel.circuit_breaker.state(name).value for name in kernel.providers}
-    return HealthResponse(status="ok", providers=provider_states)
+    cache_entries = len(kernel.cache._entries) if kernel.cache is not None else 0
+    return HealthResponse(
+        status="ok",
+        providers=provider_states,
+        cache_entries=cache_entries,
+        model_count=len(kernel.registry.list_models()),
+    )
+
+
+@router.post("/v1/system/discover-ollama", tags=["system"])
+async def trigger_ollama_discovery(
+    request: Request,
+    _tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, object]:
+    """Probe local Ollama /api/tags and auto-register any newly installed models."""
+    kernel = _get_kernel(request)
+    base_url: str = getattr(request.app.state, "ollama_base_url", "") or ""
+    if not base_url and "ollama" in kernel.providers:
+        ollama_prov = kernel.providers["ollama"]
+        base_url = getattr(ollama_prov, "base_url", "")
+    discovered = await discover_ollama_models(
+        base_url,
+        kernel.registry,
+        client=getattr(request.app.state, "http_client", None),
+    )
+    return {
+        "configured": bool(base_url),
+        "discovered": discovered,
+        "total_ollama_models": len(kernel.registry.list_models(provider="ollama")),
+    }
 
 
 @router.get("/v1/models", response_model=ModelsListResponse, tags=["models"])
@@ -195,6 +226,9 @@ async def list_models(request: Request) -> ModelsListResponse:
             speed_score=m.speed_score,
             cost_efficiency=m.cost_efficiency,
             context_window=m.context_window,
+            supports_vision=m.supports_vision,
+            supports_pdf=m.supports_pdf,
+            avg_latency_ms=kernel.latency_tracker.get_ema_ms(m.model_id),
         )
         for m in kernel.registry.list_models()
     ]
@@ -236,6 +270,7 @@ async def orchestrate(
         decision=result.decision,
         usage=result.usage,
         contributing_models=result.contributing_models,
+        candidates=result.candidates,
     )
 
 
@@ -250,16 +285,52 @@ async def chat_completions(
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
 ) -> OpenAIChatResponse | StreamingResponse:
     kernel = _get_kernel(request)
-    strategy = _VIRTUAL_MODEL_TO_STRATEGY.get(payload.model.lower(), RoutingStrategy.AUTO)
+    raw_model = payload.model.strip()
+    lowered_model = raw_model.lower()
+    if lowered_model in _VIRTUAL_MODEL_TO_STRATEGY:
+        strategy = _VIRTUAL_MODEL_TO_STRATEGY[lowered_model]
+        preferred_model: str | None = None
+    else:
+        strategy = RoutingStrategy.AUTO
+        preferred_model = raw_model
+
     messages = [_parse_openai_message(m) for m in payload.messages]
     kernel_req = KernelRequest(
         messages=messages,
         strategy=strategy,
+        preferred_model=preferred_model,
         tenant_id=tenant.tenant_id,
         user_id=payload.user,
         temperature=payload.temperature,
         max_tokens=payload.max_tokens,
     )
+
+    if payload.stream:
+        try:
+            preview = kernel.router.route(
+                kernel_req, available_providers=set(kernel.providers.keys())
+            )
+        except RuntimeError as exc:
+            logger.warning(
+                "Stream pre-route failed [request_id=%s]: %s", kernel_req.request_id, exc
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="Upstream AI providers are temporarily unavailable.",
+            ) from exc
+
+        store = _get_store(request)
+        return StreamingResponse(
+            stream_live_kernel_chunks(
+                kernel,
+                kernel_req,
+                model_hint=",".join(preview.selected_models),
+                on_complete=lambda res: _log_usage(store, tenant.tenant_id, res),
+            ),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     try:
         result = await kernel.execute(kernel_req)
     except (ProviderError, RuntimeError) as exc:
@@ -270,13 +341,6 @@ async def chat_completions(
         ) from exc
 
     _log_usage(_get_store(request), tenant.tenant_id, result)
-
-    if payload.stream:
-        return StreamingResponse(
-            stream_kernel_response(result),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache"},
-        )
 
     return OpenAIChatResponse(
         id=f"chatcmpl-{result.request_id}",
@@ -389,6 +453,26 @@ async def create_project(
         description=payload.description.strip(),
         system_prompt=payload.system_prompt.strip(),
     )
+
+
+@router.patch("/v1/projects/{project_id}", response_model=ProjectRecord, tags=["workspace"])
+async def update_project(
+    project_id: str,
+    payload: UpdateProjectRequest,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> ProjectRecord:
+    """Update a project's name, description, and system prompt."""
+    updated = _get_store(request).update_project(
+        tenant_id=tenant.tenant_id,
+        project_id=project_id,
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        system_prompt=payload.system_prompt.strip(),
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return updated
 
 
 @router.delete("/v1/projects/{project_id}", tags=["workspace"])
@@ -522,13 +606,31 @@ async def rename_conversation(
     request: Request,
     tenant: TenantContext = Depends(require_tenant),  # noqa: B008
 ) -> ConversationRecord:
-    """Rename an existing persistent conversation."""
-    updated = _get_store(request).rename_conversation(
-        tenant.tenant_id, conversation_id, payload.title.strip()
+    """Update an existing persistent conversation's title and/or pin status."""
+    clean_title = payload.title.strip() if payload.title is not None else None
+    updated = _get_store(request).update_conversation(
+        tenant.tenant_id,
+        conversation_id,
+        title=clean_title,
+        is_pinned=payload.is_pinned,
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return updated
+
+
+@router.delete("/v1/conversations/{conversation_id}/last-turn", tags=["workspace"])
+async def delete_conversation_last_turn(
+    conversation_id: str,
+    request: Request,
+    tenant: TenantContext = Depends(require_tenant),  # noqa: B008
+) -> dict[str, bool]:
+    """Delete the last user turn (and trailing assistant reply) for edit-and-resubmit."""
+    store = _get_store(request)
+    if store.get_conversation(tenant.tenant_id, conversation_id) is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    removed = store.delete_last_turn(tenant.tenant_id, conversation_id)
+    return {"removed": removed}
 
 
 @router.post(
@@ -592,6 +694,7 @@ async def regenerate_last_response(
         execution_mode=result.decision.execution_mode,
         cost_usd=result.usage.estimated_cost_usd,
         latency_ms=result.usage.latency_ms,
+        candidates=[c.model_dump() for c in result.candidates],
     )
     _log_usage(store, tenant.tenant_id, result)
     updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
@@ -602,6 +705,7 @@ async def regenerate_last_response(
         assistant_message=assistant_msg,
         decision=result.decision,
         usage=result.usage,
+        candidates=result.candidates,
     )
 
 
@@ -724,6 +828,7 @@ async def send_conversation_message(
         execution_mode=result.decision.execution_mode,
         cost_usd=result.usage.estimated_cost_usd,
         latency_ms=result.usage.latency_ms,
+        candidates=[c.model_dump() for c in result.candidates],
     )
     _log_usage(store, tenant.tenant_id, result)
     updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
@@ -734,6 +839,7 @@ async def send_conversation_message(
         assistant_message=assistant_msg,
         decision=result.decision,
         usage=result.usage,
+        candidates=result.candidates,
     )
 
 
@@ -834,6 +940,7 @@ async def stream_conversation_message(
             execution_mode=result.decision.execution_mode,
             cost_usd=result.usage.estimated_cost_usd,
             latency_ms=result.usage.latency_ms,
+            candidates=[c.model_dump() for c in result.candidates],
         )
         _log_usage(store, tenant.tenant_id, result)
         updated_conv = store.get_conversation(tenant.tenant_id, conversation_id) or conv
@@ -844,6 +951,7 @@ async def stream_conversation_message(
             assistant_message=assistant_msg,
             decision=result.decision,
             usage=result.usage,
+            candidates=result.candidates,
         )
         yield _sse("done", final_payload.model_dump())
 

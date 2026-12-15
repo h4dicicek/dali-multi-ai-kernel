@@ -18,10 +18,10 @@
 ## Why Dali Multi-AI Kernel?
 
 - **Zero-Choice Auto-Orchestration (`AUTO`):** Simple questions route to the fastest model; complex coding/math shifts automatically into **Critic-Refiner** (Producer + independent Reviewer); complex architecture/analysis shifts into **Multi-AI Synthesis** (parallel providers merged into one refined answer).
-- **Real Token Streaming & Multimodal Routing:** Native provider-level SSE token streaming (`OpenAI`, `Anthropic`, `Gemini`, `OpenRouter`, `Groq`, `DeepSeek`, `Ollama`), vision/PDF-aware model routing (`supports_vision` / `supports_pdf`), persistent SQLite attachment storage, and OpenAI multimodal array content support.
-- **Fault Tolerance Built In:** Per-provider **Circuit Breaker** (ignoring non-retryable 4xx client errors) + automatic cross-provider fallback + tenant-isolated **TTL Response Cache** (`0 ms` / `$0.00` on repeated prompts).
-- **Built-In Workspace UI (`http://localhost:8000`):** Matte-black ChatGPT/Claude-inspired interface with **Projects** (export `.json`/`.md`, import `.json`, share), **multimodal file/image upload** (click, drag-and-drop, `Ctrl+V` paste), **Right Side Live Preview Panel** (sandboxed HTML/SVG iframe, source download, Routing Decision X-Ray), **rich Markdown** (tables, ordered lists, blockquotes, safe links, built-in syntax highlighting, KaTeX math), **Stop / Regenerate**, chat search & rename, keyboard shortcuts (`Ctrl+K`, `Ctrl+/`, `Esc`), and **TR / EN** localization.
-- **SaaS & Security Ready:** SHA-256 hashed `ak_live_...` API keys, sliding-window rate limiting (`HTTP 429`), real USD cost metering & calendar-month budget caps (`HTTP 402`), 25 MB payload limit (`HTTP 413`), strict attachment MIME allowlist, KaTeX SRI hashes, HTTP security headers, structured JSON access logs, and **70+ automated unit, streaming & security tests**.
+- **Real Token Streaming, Adaptive Routing & Ollama Auto-Discovery:** Native provider-level SSE token streaming (`OpenAI`, `Anthropic`, `Gemini`, `OpenRouter`, `Groq`, `DeepSeek`, `Ollama`), **live EMA adaptive latency routing**, automatic local **Ollama `/api/tags` discovery**, vision/PDF-aware model routing (`supports_vision` / `supports_pdf`), explicit model pinning, and persistent SQLite attachment storage.
+- **Fault Tolerance & Candidate Transparency:** Per-provider **Circuit Breaker** (ignoring non-retryable 4xx client errors), automatic cross-provider fallback, tenant-isolated **TTL Response Cache** (`0 ms` / `$0.00`), and **Candidate & Draft Comparison** exposing raw Producer/Critic/Synthesis drafts side by side.
+- **Built-In Dual-Theme Workspace UI (`http://localhost:8000`):** **Dark & Light** workspace with **Projects** (create, edit, export `.json`/`.md`, import `.json`, share), **multimodal file/image upload** (click, drag-and-drop, `Ctrl+V` paste), **Right Side Live Preview Panel** (isolated sandboxed **HTML / SVG / Mermaid** iframe, source download, Routing Decision X-Ray + Candidate Comparison), **System & Provider Diagnostics Modal**, **rich Markdown** (tables, ordered lists, blockquotes, safe links, built-in syntax highlighting, KaTeX math), **Stop / Regenerate / Edit & Resubmit**, **conversation pinning** & `.md` export, chat search & rename, keyboard shortcuts (`Ctrl+K`, `Ctrl+/`, `Esc`), and **TR / EN** localization.
+- **SaaS & Security Ready:** Strict **`Content-Security-Policy` (CSP)** (zero `'unsafe-inline'` scripts on main app), SHA-256 hashed `ak_live_...` API keys, bounded sliding-window rate limiting (`HTTP 429`), real USD cost metering & calendar-month budget caps (`HTTP 402`), 25 MB streaming body DoS limit (`HTTP 413`), strict attachment MIME allowlist, KaTeX SRI hashes, shared `httpx` connection pooling, and **80+ automated unit, streaming & security tests**.
 
 ---
 
@@ -97,13 +97,13 @@ dali-multi-ai-kernel/
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/` | Built-in matte-black Workspace UI (Projects, Chats, Live SSE, Usage, Admin) |
-| `GET` | `/health` | Service status & per-provider Circuit Breaker health |
-| `GET` | `/v1/models` | Registered models, speed & cost-efficiency profiles |
-| `POST` | `/v1/orchestrate` | Smart routing / synthesis / critic with full Routing Decision X-Ray |
-| `POST` | `/v1/chat/completions` | **OpenAI SDK-compatible** endpoint (`model: "auto"`, `"auto:synthesize"`, `"auto:critic"`, `stream: true`) |
-| `GET/POST/DELETE` | `/v1/projects` | Tenant-scoped Projects with shared system instructions |
+| `GET` | `/health` & `POST /v1/system/discover-ollama` | Circuit Breaker states, cache metrics & automatic local Ollama `/api/tags` discovery |
+| `GET` | `/v1/models` | Registered models with vision/PDF capabilities & live EMA latency |
+| `POST` | `/v1/orchestrate` | Smart routing / synthesis / critic with Routing Decision X-Ray & Candidate Drafts |
+| `POST` | `/v1/chat/completions` | **OpenAI SDK-compatible** endpoint (`model: "auto"`, `"auto:synthesize"`, `"auto:critic"`, or pinned model ID, real `stream: true`) |
+| `GET/POST/PATCH/DELETE` | `/v1/projects` | Tenant-scoped Projects (create, edit instructions, delete) |
 | `GET` / `POST` | `/v1/projects/{id}/export` & `/v1/projects/import` | Export/import full projects (with conversations & messages) as JSON |
-| `GET/POST/PATCH/DELETE` | `/v1/conversations` | Persistent conversations, search (`?q=`), rename, and bulk clear |
+| `GET/POST/PATCH/DELETE` | `/v1/conversations` | Persistent conversations, search (`?q=`), rename, **pinning**, and bulk clear |
 | `POST` | `/v1/conversations/{id}/messages/stream` | Real token SSE streaming with multimodal attachments & persisted records |
 | `POST` | `/v1/conversations/{id}/regenerate` | Regenerate the latest assistant response with updated routing |
 | `GET` | `/v1/usage` & `/v1/usage/history` | Aggregated cost/token summary & recent execution logs |

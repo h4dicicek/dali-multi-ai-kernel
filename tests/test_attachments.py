@@ -177,6 +177,7 @@ def test_ui_exposes_attachment_controls_and_sandboxed_side_panel(tmp_path: Path)
     client = TestClient(app)
 
     html = client.get("/").text
+    app_js = client.get("/static/app.js").text
     assert 'id="attachBtn"' in html
     assert 'id="fileInput"' in html
     assert 'id="dropOverlay"' in html
@@ -185,7 +186,7 @@ def test_ui_exposes_attachment_controls_and_sandboxed_side_panel(tmp_path: Path)
     assert 'id="clearAllChatsBtn"' in html
     assert 'id="projectMenu"' in html
     assert 'id="importProjectBtn"' in html
-    assert 'sandbox", "allow-scripts"' in html
+    assert 'sandbox", "allow-scripts"' in app_js
 
 
 def test_store_delete_all_conversations_respects_project_and_tenant(tmp_path: Path) -> None:
