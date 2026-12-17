@@ -13,6 +13,12 @@
 
 **Dali Multi-AI Kernel** is an open-source, kernel-first multi-AI orchestration engine, OpenAI-compatible API gateway, and sleek matte-black workspace UI. It analyzes every prompt in real time, automatically shifts gears between **single optimal routing**, **parallel multi-AI synthesis**, and **critic-refiner verification**, falls back seamlessly on provider outages, and keeps full control over cost, security, and local/cloud model freedom.
 
+### Live Demo (30s)
+
+https://github.com/user-attachments/assets/8500e2bd-f61e-4f00-ae78-5793f35f2a89
+
+*Smart auto-routing (cloud + local Ollama), live streaming, sandboxed Mermaid preview, routing decision X-ray, system & provider diagnostics, and instant Dark/Light + EN/TR switching.*
+
 ---
 
 ## Why Dali Multi-AI Kernel?

@@ -478,7 +478,11 @@
       renderConversations();
       renderAttachBar();
       renderSidePanel();
-      if (activeMessages.length === 0) renderWelcome();
+      if (!activeAbortController) {
+        if (activeMessages.length > 0) renderMessages({ preserveScroll: true });
+        else renderWelcome();
+      }
+      loadHealth();
     }
 
     const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
@@ -1408,7 +1412,9 @@
       }
     }
 
-    function renderMessages() {
+    function renderMessages(opts = {}) {
+      const scroller = document.getElementById("chatScroll");
+      const prevScrollTop = scroller ? scroller.scrollTop : 0;
       const col = document.getElementById("chatCol");
       col.innerHTML = "";
       const expBtn = document.getElementById("exportChatBtn");
@@ -1417,8 +1423,9 @@
       for (const m of activeMessages) {
         col.appendChild(buildMessageElement(m, m._decision || null));
       }
-      const scroller = document.getElementById("chatScroll");
-      scroller.scrollTop = scroller.scrollHeight;
+      if (scroller) {
+        scroller.scrollTop = opts.preserveScroll ? prevScrollTop : scroller.scrollHeight;
+      }
     }
 
     async function sendMessage() {
